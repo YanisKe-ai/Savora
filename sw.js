@@ -108,6 +108,7 @@ const SHELL_ASSETS = [
   './nutrition-calculator.js',
   './images.js',
   './quantity.js',
+  './ingredient-identity.js',
   './cover.js',
   './cover-editor.js',
   './motion-cover.js',
