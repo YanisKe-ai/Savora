@@ -419,6 +419,7 @@ const App = document.getElementById('app');
 async function loadRecipes() {
   const pending = state.pendingDeletes;   // v94: zum Löschen vorgemerkte Rezepte (Rückgängig-Fenster) nicht wieder einblenden
   state.recipes = (await dbGetAll()).filter(r => !(pending && pending.has(r.id))).sort((a, b) => b.updatedAt - a.updatedAt);
+  if (typeof ingRepairLegacyOptional === 'function') state.recipes.forEach(ingRepairLegacyOptional);   // «Optional: 30 g Parmesan» (alt gespeichert) zur Laufzeit lesbar machen; die Datenbank bleibt unveraendert
 }
 
 async function loadShopping() {

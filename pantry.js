@@ -22,10 +22,13 @@ const pantryState = { items: [], loaded: false, loading: null };
 function pantryCanon(name) {
   const raw = String(name || '').trim();
   if (!raw) return '';
+  if (typeof ingIdentityKey === 'function') { const k = ingIdentityKey(raw); if (k) return k; }   // gemeinsame Identitaet (ingredient-identity.js)
   let c = '';
   try { c = normalizeIngredientPhrase(raw).canonicalIngredient || ''; } catch (e) { c = ''; }
   return (c || raw).toLowerCase().replace(/\s+/g, ' ').trim();
 }
+/* Schluessel eines gespeicherten Vorratseintrags: aus dem Namen neu abgeleitet (aeltere Eintraege haben noch die alte Form), nichts wird umgeschrieben */
+function pantryItemCanon(it) { return (it && it.name && pantryCanon(it.name)) || (it && it.canonical) || ''; }
 function pantryId(canon) {
   return 'p-' + String(canon).replace(/[^a-z0-9äöüéèàç]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 }
@@ -34,7 +37,9 @@ function pantryId(canon) {
 function pantryItemCovers(ingCanon, itemCanon) {
   const a = String(ingCanon || '').trim(), b = String(itemCanon || '').trim();
   if (!a || !b) return false;
-  if (typeof ingredientNamesMatch === 'function' && ingredientNamesMatch(a, b)) return true;
+  if (typeof ingKeyRelation === 'function') { if (ingKeyRelation(a, b) === 'gleich') return true; }   // gleich: Plural, Knoblauch = Knoblauchzehen. «verwandt» (Zitrone/Zitronensaft, Rahm/Vollrahm) zaehlt NICHT
+  else if (typeof ingredientNamesMatch === 'function' && ingredientNamesMatch(a, b)) return true;
+  if (a === b) return true;
   if (a + 'er' === b || b + 'er' === a) return true;
   if (b === 'öl' || b === 'oel') return a.split(' ').some(w => /(ö|oe)l$/.test(w));
   return false;
@@ -116,7 +121,7 @@ async function pantryAdd(text) {
   for (const name of names.slice(0, 30)) {
     const canon = pantryCanon(name.slice(0, 60));
     if (!canon) continue;
-    if (pantryVisible().some(x => x.canonical === canon || (pantryItemCovers(canon, x.canonical) && pantryItemCovers(x.canonical, canon)))) continue;   // auch Zwiebel = Zwiebeln
+    if (pantryVisible().some(x => { const xc = pantryItemCanon(x); return pantryItemCovers(canon, xc) && pantryItemCovers(xc, canon); })) continue;   // auch Zwiebel = Zwiebeln
     const rec = { id: pantryId(canon), name: name.slice(0, 60), canonical: canon, always: false, updatedAt: Date.now() };
     await pantryWrite(rec);
     pantryMark(rec.id, false);
@@ -152,7 +157,7 @@ function pantryNeeded(recipe) {
     try { info = normalizeIngredientPhrase(ing.name); } catch (e) { info = null; }
     if (info && info.optional) return;
     if (/\boptional\b|nach belieben|zum (garnieren|servieren|bestreuen)/i.test(String(ing.name)) && !(info && info.canonicalIngredient)) return;
-    out.push({ ing, canon: (info && info.canonicalIngredient) || String(ing.name).trim().toLowerCase() });
+    out.push({ ing, canon: (typeof ingIdentityKey === 'function' && ingIdentityKey(ing.name)) || (info && info.canonicalIngredient) || String(ing.name).trim().toLowerCase() });
   });
   return out;
 }
@@ -162,7 +167,7 @@ function pantryNeeded(recipe) {
 function pantryMatches(opts) {
   opts = opts || {};
   const recipes = opts.recipes || (typeof state !== 'undefined' ? state.recipes : []) || [];
-  const items = (opts.items || pantryVisible()).filter(x => x && x.canonical);
+  const items = (opts.items || pantryVisible()).filter(x => x && (x.canonical || x.name)).map(x => ({ ...x, canonical: pantryItemCanon(x) }));
   const out = [];
   recipes.forEach(r => {
     const need = pantryNeeded(r);
@@ -207,8 +212,8 @@ function pantryMatchCard(m, i) {
     <button type="button" class="pantry-card-main" data-action="open-recipe" data-id="${escapeAttr(r.id)}">
       <span class="pantry-cat-media">${img}${badge}</span>
       <span class="pantry-card-title">${escapeHtml(r.title || 'Ohne Titel')}</span>
-      <span class="pantry-meter" role="img" aria-label="${m.have} von ${m.total} Zutaten da"><span class="pantry-meter-fill" style="--p:${pct / 100}"></span></span>
-      <span class="pantry-card-count">${m.have} von ${m.total} Zutaten da</span>
+      <span class="pantry-meter" role="img" aria-label="${m.have} von ${m.total} ${m.total === 1 ? 'Zutat' : 'Zutaten'} da"><span class="pantry-meter-fill" style="--p:${pct / 100}"></span></span>
+      <span class="pantry-card-count">${m.have} von ${m.total} ${m.total === 1 ? 'Zutat' : 'Zutaten'} da</span>
     </button>
     ${status}
     ${m.missing.length ? `<button type="button" class="pantry-shop" data-action="pantry-shop" data-id="${escapeAttr(r.id)}" aria-label="Fehlendes für ${escapeAttr(r.title || 'dieses Rezept')} einkaufen">${ICONS.cart}<span>Einkaufen</span></button>` : ''}
@@ -235,7 +240,7 @@ function pantryView() {
         <input id="pantryInput" type="text" maxlength="200" placeholder="z. B. Rüebli, Zwiebeln, Reis" autocomplete="off" enterkeyhint="done">
         <button type="button" class="primary-btn" data-action="pantry-add">Hinzufügen</button>
       </div>
-      <h2 class="pantry-h pantry-h--cat">Was kann ich kochen?${matches.length ? ` <span class="pantry-h-count">${ready ? `${ready} sofort` : `${matches.length} Rezepte`}</span>` : ''}</h2>
+      <h2 class="pantry-h pantry-h--cat">Was kann ich kochen?${matches.length ? ` <span class="pantry-h-count">${ready ? `${ready} sofort` : (matches.length === 1 ? '1 Rezept' : `${matches.length} Rezepte`)}</span>` : ''}</h2>
       ${resultHtml}
       ${own.length ? `<h2 class="pantry-h">Dein Vorrat <span class="pantry-h-count">${own.length}</span></h2><ul class="pantry-items pantry-chips">${own.map(pantryItemRow).join('')}</ul>` : ''}
       <details class="pantry-always-box"${pantryState.alwaysOpen ? ' open' : ''}>
