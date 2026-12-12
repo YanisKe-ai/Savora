@@ -86,10 +86,11 @@ function cookTimerRowHtml(id, seconds, name) {
     main = `<span class="cv3-timer-name">${nm}</span><span class="cv3-timer-done">Zeit abgelaufen</span>`;
     actions = `<button type="button" class="cv3-tbtn" data-action="cook-timer-ack" data-timer-id="${escapeAttr(id)}" aria-label="Timer ${escapeAttr(name)} beenden">OK</button>`;
   } else {
-    main = `<span class="cv3-timer-name">${nm}${st === 'paused' ? ' <span class="cv3-timer-paused">pausiert</span>' : ''}</span><b class="cv3-timer-left" data-timer-label="${escapeAttr(id)}">${fmtClock(t.remaining)}</b>`;
+    // pausiert: der Zustand steht vorne (der Name steht im Knopf-Namen und als Schritttitel über der Zeile)
+    main = `<span class="cv3-timer-name">${st === 'paused' ? '<span class="cv3-timer-paused">Pausiert</span>' : nm}</span><b class="cv3-timer-left" data-timer-label="${escapeAttr(id)}">${fmtClock(t.remaining)}</b>`;
     actions = (st === 'running'
       ? `<button type="button" class="cv3-tbtn" data-action="cook-timer-pause" data-timer-id="${escapeAttr(id)}" aria-label="Timer ${escapeAttr(name)} pausieren">Pause</button>`
-      : `<button type="button" class="cv3-tbtn" data-action="cook-timer-resume" data-timer-id="${escapeAttr(id)}" aria-label="Timer ${escapeAttr(name)} fortsetzen">Weiter</button>`)
+      : `<button type="button" class="cv3-tbtn" data-action="cook-timer-resume" data-timer-id="${escapeAttr(id)}" aria-label="Timer ${escapeAttr(name)} fortsetzen">Fortsetzen</button>`)
       + `<button type="button" class="cv3-tbtn cv3-tbtn--plus" data-action="timer-plus" data-timer="${escapeAttr(id)}" aria-label="Eine Minute dazugeben">+1 Min.</button>`;
   }
   return `<div class="cv3-timer" data-cook-timer="${escapeAttr(id)}" data-seconds="${seconds}" data-name="${escapeAttr(name)}" data-state="${st}">${clock}<span class="cv3-timer-main">${main}</span><span class="cv3-timer-actions">${actions}</span></div>`;
@@ -212,11 +213,11 @@ function cookSheetInner(r, steps, idx) {
 /* ---------- Abschluss und Vorbereitung (gleiche Karte, gleiche Farben) ---------- */
 function cookShellHtml(r, inner, nav, extraCls) {
   return `<div class="cookmode-overlay cv3 ${extraCls || ''} cook-scale-${state.cookScale || 0}" role="main" aria-label="Kochmodus">
-    <header class="cv3-head">
+    <div class="cv3-head">
       <button type="button" class="cv3-icon" data-action="exit-cook" aria-label="Kochmodus schliessen">${ICONS.x}</button>
       <h1 class="cv3-title">${escapeHtml(r.title || 'Rezept')}</h1>
       <span class="cv3-icon-spacer" aria-hidden="true"></span>
-    </header>
+    </div>
     <div class="cookmode-body cv3-scroll">${inner}</div>
     <div class="cv3-foot"><div class="cv3-nav">${nav}</div></div>
   </div>`;
@@ -281,11 +282,11 @@ function cookCardView() {
   const refModal = state.modal && state.modal.type === 'step-ings' ? stepIngredientsModal(r, state.modal.stepIndex) : '';
   const linkModal = typeof cookLinkModalHtml === 'function' ? cookLinkModalHtml(r) : '';   // v84: «Passt dazu» als Vorschau
   return `${refModal}${linkModal}${cookSheetHtml(r, steps, idx)}<div class="cookmode-overlay cv3 cook-scale-${state.cookScale || 0}" role="main" aria-label="Kochmodus">
-    <header class="cv3-head">
+    <div class="cv3-head">
       <button type="button" class="cv3-icon" data-action="exit-cook" aria-label="Kochmodus schliessen">${ICONS.x}</button>
       <h1 class="cv3-title">${escapeHtml(r.title || 'Rezept')}</h1>
       <button type="button" class="cv3-icon" data-action="cook-sheet" data-sheet="menu" aria-haspopup="dialog" aria-label="Optionen: Schriftgrösse und mehr">${ICONS.moreH}</button>
-    </header>
+    </div>
     <div class="cv3-progress">
       <div class="cv3-progress-row"><span class="cv3-count"><span aria-hidden="true">${idx + 1} von ${total}</span><span class="sr-only cookmode-progress" aria-live="polite">Schritt ${idx + 1} von ${total}: ${escapeHtml(title)}</span></span>
         <button type="button" class="cv3-link" data-action="cook-sheet" data-sheet="steps" aria-haspopup="dialog">Alle Schritte</button></div>
