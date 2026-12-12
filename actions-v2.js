@@ -163,12 +163,14 @@ function shopUndoOpts(snap) {
 // Markiert Auswahlzeilen, die dieselbe Quelle (Rezept bzw. Wochenplan-Eintrag) schon auf der Liste haben: sie sind vorab abgewaehlt.
 function markShoppingDuplicates(items) {
   const keys = shoppingSourceKeys();
+  const used = new Set();   // gleiche Zutat mehrfach im Rezept: jede Auswahlzeile bekommt ihren eigenen Beitrag
   items.forEach(it => {
     if (!(it.ref && keys.has(shoppingSourceKey(it.ref, it.name)))) return;
     it.dup = true; it.selected = false;
     // Wochenplan-Eintrag schon uebernommen, aber mit anderer Menge (z.B. Portionen geaendert): vorgewaehlt, aktualisiert den bestehenden Beitrag
     if (String(it.ref).includes('@')) {
-      const hit = shoppingFindSourceByRef(it.ref, it.name);
+      const hit = shoppingFindSourceByRef(it.ref, it.name, used);
+      if (hit) used.add(hit.source);
       const q = shopQty(it);
       if (hit && qtyIsNumeric(q) && shoppingSourceChanged(hit, q, it.unit)) { it.changed = true; it.update = true; it.selected = true; }
     }

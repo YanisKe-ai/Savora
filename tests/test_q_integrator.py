@@ -81,6 +81,18 @@ async def main():
         n = await ev("() => ({ rows: document.querySelectorAll('.cv3 [data-timer-label]').length, pause: !!document.querySelector('.cv3-card [data-action=\"cook-timer-pause\"]') })")
         check('B07: laufender Timer genau einmal sichtbar, mit Pause', n['rows'] == 1 and n['pause'], n)
         await ev("() => { Object.values(state.timers).forEach(t => t.intervalId && clearInterval(t.intervalId)); state.timers = {}; }")
+        # ---------- Prüfbefund: gleiche Zutat zweimal im Rezept, erneutes Übernehmen aus dem Wochenplan ----------
+        r = await ev("""async () => {
+          state.shopping = [];
+          const sel = () => [{ name: 'Butter', amount: 100, unit: 'g', ref: 'r1@2026-12-14:e1', recipeId: 'r1', title: 'T', selected: true }, { name: 'Butter', amount: 50, unit: 'g', ref: 'r1@2026-12-14:e1', recipeId: 'r1', title: 'T', selected: true }];
+          await addSelectionToShopping(sel());
+          const again = sel(); markShoppingDuplicates(again);
+          await addSelectionToShopping(again.filter(x => x.selected));
+          const it = state.shopping.find(x => x.name === 'Butter');
+          return { changed: again.map(x => !!x.changed), amount: Number(it.amount), unit: it.unit };
+        }""")
+        check('Butter 100 g + 50 g: erneutes Übernehmen ändert nichts, bleibt 150 g', r['changed'] == [False, False] and r['amount'] == 150 and r['unit'] == 'g', r)
+        check('Identität: «00 Mehl» ≠ «Mehl», «Ei» ≠ «Ein», «Ei» = «Eier», «2 Knoblauchzehen» = «Knoblauch»', await ev("() => !ingNamesSame('00 Mehl', 'Mehl') && !ingNamesSame('Ei', 'Ein') && ingNamesSame('Ei', 'Eier') && ingNamesSame('2 Knoblauchzehen', 'Knoblauch')"))
         check('keine Seitenfehler', not errs, errs)
         await b.close()
     print('\nFEHLGESCHLAGEN:', FAIL or 'keine')

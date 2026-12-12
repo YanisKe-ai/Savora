@@ -471,8 +471,10 @@ function nutritionMatchRow(item) {
 function nutMatchOutsideList(items) {
   const L = state.nutritionMatchCov && state.nutritionMatchCov.ledger;
   if (!L) return '';
-  const inList = new Set(items.map((i) => String(i.ingredient.name).trim()));
-  const rest = L.filter((e) => !inList.has(e.name) && e.state !== 'counted');
+  // gleiche Zutat mehrfach im Rezept: je Name nur so viele Einträge auslassen, wie in der Zuordnungsliste stehen
+  const inList = new Map();
+  items.forEach((i) => { const k = String(i.ingredient.name).trim(); inList.set(k, (inList.get(k) || 0) + 1); });
+  const rest = L.filter((e) => { const n = inList.get(e.name) || 0; if (n > 0) { inList.set(e.name, n - 1); return false; } return e.state !== 'counted'; });
   if (!rest.length) return '';
   return `<div class="nutrition-outside" data-nut-outside><p class="nut-foot">Nicht eingerechnet:</p><ul class="nutrition-match-list">${rest.map((e) => `<li class="nutrition-match-item"><div class="nutrition-match-text"><span class="nutrition-match-ingredient">${escapeHtml(e.name)}</span><span class="nutrition-match-food">${escapeHtml(nutUiReasonText(e.reason))}</span></div></li>`).join('')}</ul></div>`;
 }

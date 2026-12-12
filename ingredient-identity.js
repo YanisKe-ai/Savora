@@ -21,7 +21,7 @@ const ING_ID_QUALITY_RE = /\b(?:nach (?:geschmack|belieben|bedarf)|bei bedarf|et
 // Ersatzprodukte: nie gleich dem Original
 const ING_ID_SUBSTITUTE_RE = /ersatz|pflanzlich|vegan|alternative|\b(?:hafer|soja|mandel|kokos|reis|cashew)\w*\s*(?:cuisine|drink|rahm|sahne|milch|creme|crème)|cuisine/;
 
-const ING_ID_QTY_RE = /^\s*\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:kg|g|gr|mg|l|dl|cl|ml|el|tl|stk|stück|prise|prisen|zehen?|bund)?\s+(?=\p{L})/iu;   // Menge, die versehentlich im Namen steht
+const ING_ID_QTY_RE = /^\s*(?!0\d)\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:kg|g|gr|mg|l|dl|cl|ml|el|tl|stk|stück|prise|prisen|zehen?|bund)?\s+(?=\p{L})/iu;   // Menge, die versehentlich im Namen steht
 function ingStripQty(t) { return t.replace(ING_ID_QTY_RE, ''); }
 function ingIdentityKey(name) {
   let raw = String(name == null ? '' : name).trim();
@@ -40,7 +40,8 @@ function ingIdentityKey(name) {
 function ingIdPluralPair(a, b) {
   if (a === b) return true;
   if (a.length < 2 || b.length < 2) return false;
-  return a + 'n' === b || a + 'en' === b || b + 'n' === a || b + 'en' === a || a + 'er' === b || b + 'er' === a;
+  const nen = a.length >= 3 && b.length >= 3;   // «Ei» und «Ein» nicht gleichsetzen; «Ei»/«Eier» bleibt
+  return (nen && (a + 'n' === b || a + 'en' === b || b + 'n' === a || b + 'en' === a)) || a + 'er' === b || b + 'er' === a;
 }
 
 function ingStates(name) {

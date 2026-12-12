@@ -96,7 +96,7 @@ function ceLoadFromStore() {
   ce.model = coverModelFromLegacy(raw);
   if (!ce.model.date && cfg.cover && cfg.cover.date) ce.model.date = cfg.cover.date;
   ce.texts = { title: cfg.title || '', subtitle: cfg.subtitle || '', author: cfg.author || '', showLogo: cfg.showLogo !== false };
-  ce.titleSuggested = !!cfg.titleSuggested;   // B10: das Feld zeigt den Kochbuchnamen als Vorschlag, gespeichert wird er nur nach eigener Eingabe
+  ce.titleSuggested = !!cfg.titleSuggested; ce.titleTouched = false;   // B10: das Feld zeigt den Kochbuchnamen als Vorschlag, gespeichert wird er nur nach eigener Eingabe
   ce.coverDirty = false;
   ce.savedSig = ceStoredSig();
 }
@@ -210,7 +210,7 @@ function ceSaveNow() {
   if (!ce.model) return true;
   try {
     const raw = cookbookGetRaw(), next = { ...raw, title: ce.titleSuggested ? String(raw.title || '') : ce.texts.title.trim(), subtitle: ce.texts.subtitle.trim(), author: ce.texts.author.trim() };
-    if (!ce.titleSuggested) { if (next.title) { if ('titleCleared' in next) delete next.titleCleared; } else next.titleCleared = true; }   // B10: bewusst leer wird gemerkt (additiv)
+    if (!ce.titleSuggested) { if (next.title) { if ('titleCleared' in next) delete next.titleCleared; } else if (ce.titleTouched || String(raw.title || '').trim()) next.titleCleared = true; }   // nur bewusst geleert, nicht bei reiner Farbänderung   // B10: bewusst leer wird gemerkt (additiv)
     if (ce.texts.showLogo === false) next.showLogo = false; else if ('showLogo' in next) next.showLogo = true;
     const cv = ceStoredCover(); if (cv) next.cover = cv;
     cookbookSetRaw(next);
@@ -232,7 +232,7 @@ function ceSetText(key, value, final) {
   if (ce.texts[key] === v) return;
   ceCheckpoint('text:' + key);
   ce.texts[key] = v;
-  if (key === 'title') ce.titleSuggested = false;   // B10: ab jetzt ist es die Entscheidung der Person
+  if (key === 'title') { ce.titleSuggested = false; ce.titleTouched = true; }   // B10: ab jetzt ist es die Entscheidung der Person
   ceAfterChange({ now: !!final });
 }
 
