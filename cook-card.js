@@ -86,10 +86,11 @@ function cookTimerRowHtml(id, seconds, name) {
     main = `<span class="cv3-timer-name">${nm}</span><span class="cv3-timer-done">Zeit abgelaufen</span>`;
     actions = `<button type="button" class="cv3-tbtn" data-action="cook-timer-ack" data-timer-id="${escapeAttr(id)}" aria-label="Timer ${escapeAttr(name)} beenden">OK</button>`;
   } else {
-    main = `<span class="cv3-timer-name">${nm}${st === 'paused' ? ' <span class="cv3-timer-paused">pausiert</span>' : ''}</span><b class="cv3-timer-left" data-timer-label="${escapeAttr(id)}">${fmtClock(t.remaining)}</b>`;
+    // pausiert: der Zustand steht vorne (der Name steht im Knopf-Namen und als Schritttitel über der Zeile)
+    main = `<span class="cv3-timer-name">${st === 'paused' ? '<span class="cv3-timer-paused">Pausiert</span>' : nm}</span><b class="cv3-timer-left" data-timer-label="${escapeAttr(id)}">${fmtClock(t.remaining)}</b>`;
     actions = (st === 'running'
       ? `<button type="button" class="cv3-tbtn" data-action="cook-timer-pause" data-timer-id="${escapeAttr(id)}" aria-label="Timer ${escapeAttr(name)} pausieren">Pause</button>`
-      : `<button type="button" class="cv3-tbtn" data-action="cook-timer-resume" data-timer-id="${escapeAttr(id)}" aria-label="Timer ${escapeAttr(name)} fortsetzen">Weiter</button>`)
+      : `<button type="button" class="cv3-tbtn" data-action="cook-timer-resume" data-timer-id="${escapeAttr(id)}" aria-label="Timer ${escapeAttr(name)} fortsetzen">Fortsetzen</button>`)
       + `<button type="button" class="cv3-tbtn cv3-tbtn--plus" data-action="timer-plus" data-timer="${escapeAttr(id)}" aria-label="Eine Minute dazugeben">+1 Min.</button>`;
   }
   return `<div class="cv3-timer" data-cook-timer="${escapeAttr(id)}" data-seconds="${seconds}" data-name="${escapeAttr(name)}" data-state="${st}">${clock}<span class="cv3-timer-main">${main}</span><span class="cv3-timer-actions">${actions}</span></div>`;

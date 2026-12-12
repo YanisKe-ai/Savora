@@ -5490,20 +5490,23 @@ body:has(.toast) .timer-dock { translate: 0 -4.5rem; }   /* Abstand zu Toasts: s
 
 /* Timer: eine Zeile, gleiche Höhe in allen Zuständen */
 .cv3-timers { display: flex; flex-direction: column; gap: 0.5rem; }
-.cv3-timer { display: flex; align-items: center; gap: 0.75rem; min-height: 4rem; padding: 0.5rem 0.75rem 0.5rem 1rem; border: 1px solid var(--border); border-radius: 0.875rem; background: var(--card-bg); }
+.cv3-timer { display: flex; align-items: center; gap: 0.75rem; min-height: 4rem; padding: 0.5rem 0.5rem 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.875rem; background: var(--card-bg); }
 .cv3-timer-icon { display: inline-flex; color: var(--accent); }
 .cv3-timer-icon svg { width: 1.75rem; height: 1.75rem; }
 .cv3-timer-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
 .cv3-timer-dur { font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
 .cv3-timer-name { font-size: 0.875rem; font-weight: 600; color: var(--text-muted); overflow-wrap: anywhere; }
-.cv3-timer-paused { font-weight: 500; }
+.cv3-timer-paused { font-weight: 700; color: var(--text); }
 .cv3-timer-left { font-size: 1.375rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .cv3-timer-done { font-size: 1.125rem; font-weight: 800; color: var(--accent); }
 .cv3-timer[data-state="done"] { border-color: var(--accent); }
-.cv3-timer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.cv3-timer-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 0.5rem; flex: none; }   /* Knöpfe nebeneinander: Zeile bleibt in allen Zuständen gleich hoch */
 .cv3-tbtn { min-height: 2.75rem; min-width: 2.75rem; padding: 0 1rem; border: 1px solid var(--text-muted); border-radius: 0.75rem; background: transparent;
   color: var(--text); font-size: 1rem; font-weight: 600; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
 .cv3-tbtn--plus { padding: 0 0.75rem; }
+.cv3-timer[data-state="running"] .cv3-tbtn, .cv3-timer[data-state="paused"] .cv3-tbtn { padding: 0 0.5rem; font-size: 0.9375rem; }
+.cv3-timer-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 359px) { .cv3-timer-actions { flex-wrap: wrap; } .cv3-timer-icon { display: none; } }   /* 320 px: lieber umbrechen als abschneiden */
 .cv3-timer[data-state="done"] .cv3-tbtn { background: var(--accent); border-color: var(--accent); color: var(--cv-on-accent); }
 @media (hover: hover) and (pointer: fine) { .cv3-tbtn:hover { background: var(--cv-soft); } }
 .cv3-tbtn:active { background: var(--cv-soft); }
