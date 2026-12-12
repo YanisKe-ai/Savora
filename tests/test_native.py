@@ -64,11 +64,11 @@ async def main():
         # Kochmodus: Bildschirm bleibt an, Timer meldet sich auch bei gesperrtem Telefon
         await show(page, "() => { state.activeRecipeId = 'r_legacy_1'; state.view = 'detail'; render(); }", '.detail-main')
         await click(page, '[data-action="start-cook"]')
-        await page.wait_for_selector('.cook-v2')
+        await page.wait_for_selector('.cookmode-overlay.cv3')
         await page.evaluate("() => { const b = document.querySelector('[data-action=\"cook-mise-done\"]'); if (b) b.click(); }")   # v89: Vorbereitung (Mise en place) ueberspringen
         check('Kochmodus: KeepAwake aktiv', len(await calls(page, 'keepAwake')) >= 1 and await page.evaluate("!!state.wakeLock"))
         await click(page, '[data-action="cook-next"]')
-        await click(page, '.timer-chip')
+        await click(page, '.cv3-timer[data-state="idle"] [data-action="toggle-timer"]')
         await page.wait_for_timeout(400)
         sc = await calls(page, 'notif.schedule')
         ok = len(sc) == 1
