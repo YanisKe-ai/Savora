@@ -292,24 +292,6 @@ function cookMiseToggle(el) {
   const c = document.getElementById('cookMiseCount');
   if (c) c.textContent = `${set.size} von ${total} bereit`;
 }
-function cookMiseView(r) {
-  const set = (state.cookMiseChecked && state.cookMiseChecked[r.id]) || new Set();
-  const factor = servingsFactor(r, currentServings(r));
-  const ings = realIngredients(r);
-  const tiles = ings.map(i => {
-    const idx = r.ingredients.indexOf(i);
-    const amt = scaledAmountLine(i, factor);
-    const on = set.has(idx);
-    return `<button type="button" class="cook-mise-tile ${on ? 'is-checked' : ''}" data-action="cook-mise-toggle" data-idx="${idx}" role="checkbox" aria-checked="${on}"><span class="check-box" aria-hidden="true">${ICONS.check}</span>${amt ? `<span class="cook-mise-amt">${escapeHtml(amt)}</span>` : ''}<span class="cook-mise-name">${escapeHtml(i.name)}</span></button>`;
-  }).join('');
-  return `<div class="cook-mise">
-      <h2 class="cook-mise-title">Alles bereit?</h2>
-      <p class="cook-mise-hint">Lege die Zutaten bereit und hake sie ab. <span id="cookMiseCount">${set.size} von ${ings.length} bereit</span></p>
-      <div class="cook-mise-grid">${tiles}</div>
-      <p class="cook-mise-tip">Tipp: Beim Kochen rechts tippen geht weiter, links zurück.</p>
-      ${cookVoiceSupported() ? `<div class="cook-voicectl-row">${cookVoiceButtonHtml()}<span>Freihändig mit «weiter», «zurück» und «Timer».</span></div>` : ''}
-    </div>`;
-}
 
 /* ---------- v89 Kochmodus: Sprachsteuerung «weiter», «zurück», «Timer» ----------
    Nur wenn der Browser Spracherkennung hat, nur bei offenem Kochmodus und nur, wenn eingeschaltet. */
