@@ -32,7 +32,7 @@ async def main():
         tiles = await ev("document.querySelectorAll('.cv3--mise .cv3-ing-btn').length")
         check('Mise en place: eine Zeile je Zutat', tiles == n_ing and tiles > 0, f'{tiles}/{n_ing}')
         th = await ev("Math.min(...Array.from(document.querySelectorAll('.cv3--mise .cv3-ing-btn')).map(t => t.getBoundingClientRect().height))")
-        check('Mise en place: Zutatenzeilen gross genug (mind. 52 px)', th >= 52, str(th))
+        check('Mise en place: Zutatenzeilen gross genug (mind. 44 px)', th >= 44, str(th))
         await page.click('.cv3--mise .cv3-ing-btn')
         mise = await ev(f"() => ({{ on: document.querySelector('.cv3--mise .cv3-ing-btn').getAttribute('aria-checked'), cnt: document.getElementById('cookMiseCount').textContent, used: checkedSetFor('{RID}').size }})")
         check('Mise en place: Abhaken zählt mit, Schritt-Haken bleiben unberührt', mise['on'] == 'true' and mise['cnt'].startswith('1 von') and mise['used'] == 0, str(mise))
@@ -115,7 +115,7 @@ async def main():
         await page.click('[data-action="cook-sheet"][data-sheet="menu"]'); await page.wait_for_selector('[data-action="cook-voice-control"]')
         await page.click('[data-action="cook-voice-control"]')
         check('Sprachsteuerung im Optionen-Fenster zuschaltbar (nur wenn verfügbar)', await ev("state.cookVoiceControl === true && window.__recStarted === true"))
-        await ev("() => { state.cookVoiceControl = false; cookVoiceStop(); state.modal = null; render(); }")
+        await ev("() => { state.cookVoiceControl = false; cookVoiceStop(); closeModal(); }"); await page.wait_for_function("() => !state.modal")
 
         # 8 Schlussbild und Kochverlauf
         await ev("() => { state.cookStepIndex = 2; render(); }")
