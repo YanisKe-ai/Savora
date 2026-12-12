@@ -1,0 +1,56 @@
+{
+ "run_id": "kochmodus-ueberarbeitung-20261212",
+ "beschreibung": "Kochmodus-Überarbeitung nach Auftrag «Savora_Kochmodus_Ueberarbeitung» (0.97.0): Zutatenzuordnung, Timer-Architektur und Sichtbarkeit, Titel und Gliederung, Fenster mit Schliessen, kompaktere Schrift.",
+ "baseline": "013c08977bbf2508d69210beabd8237b15d51c61",
+ "commits": [
+  "3a219cd6e33ce460bdf61fd35e4cdbb8745f779b",
+  "bfabc6539203d04319f3aacf53bbe820ef668dcb",
+  "5c27b1615efc359c0419e5a09009e9a9614b59b7",
+  "41527bff2d5d89d1148c2b969dcb3805249327b1",
+  "5d4eb04b11891311962355d877baae209b8a05e2",
+  "01dd5c57b84b632b3d4b50f30379584deb9acac8"
+ ],
+ "dateien": [
+  "CHANGELOG.md",
+  "VERSION",
+  "actions-v2.js",
+  "cook-card.js",
+  "cookmode.js",
+  "legal.js",
+  "recipe-model.js",
+  "step-extras.js",
+  "styles-v2.css",
+  "sw.js",
+  "tests/ci_shards.py",
+  "tests/kochmodus_testrezepte.js",
+  "tests/run_all.py",
+  "tests/test_kv4_kochmodus.py",
+  "tests/test_kv4_zutaten.py",
+  "tests/test_paket37_visual.py",
+  "tests/test_v96_kochmodus.py"
+ ],
+ "ausgeschlossen": [
+  "tools/savora_ruecknahme.py",
+  "tools/runs/README.md",
+  "tests/test_kv4_ruecknahme.py",
+  "tools/runs/kochmodus-ueberarbeitung-20261212.json"
+ ],
+ "status": "aktiv",
+ "hinweise": [
+  "Rücknahme setzt auch VERSION, legal.js APP_VERSION und sw.js SW_VERSION auf 0.96.0 zurück. Für eine Live-Rücknahme danach die Version erhöhen (z. B. 0.97.1, neue SW_VERSION) und über den normalen PR-Weg veröffentlichen.",
+  "Keine Datenänderung: Rezepte werden nicht umgeschrieben. Der neue Browser-Schlüssel savora-cook-timers wird von älterem Code ignoriert; nichts wird gelöscht.",
+  "Nutzerauftrag dafür: «SAVORA KOCHMODUS ZURUECK»."
+ ],
+ "pruefmatrix": {
+  "K01": "offen",
+  "K02": "offen",
+  "K03": "offen",
+  "K04": "offen",
+  "K05": "offen",
+  "K06": "offen",
+  "K07": "offen",
+  "K08": "offen",
+  "K09": "offen",
+  "K10": "offen"
+ }
+}
