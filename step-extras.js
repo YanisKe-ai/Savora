@@ -1,7 +1,8 @@
 /* v0.95: Schritte abhaken (Rezeptansicht, Reiter «Zubereitung») und Mengen direkt im Schritttext (Rezeptansicht und Kochmodus).
    Klassisches Skript. Laedt nach recipe-model.js, views.js und cookmode.js.
    - Abhaken: state.doneSteps[recipeId] = Set(sourceIndex), nur im Speicher (wie state.checkedIngredients, temporaerer Kochfortschritt).
-   - Mengen: Zuordnung ueber stepIngredientMatch, Menge wie in der Zutatenliste (scaledAmountDisplay, aktuelle Portionen).
+   - Mengen: Zuordnung ueber stepIngredientMatch, Menge wie in der Zutatenliste (scaledAmountDisplay, aktuelle Portionen),
+     eingesetzt genau an der zugeordneten Erwaehnung (item._at/_len); bei _rest/_uncertain keine Menge.
      Der Text wird NICHT zerlegt: an der Einfuegestelle steht ein Platzhalterzeichen (Private-Use-Bereich), das durch die normale
      Ausgabe (escapeHtml, Timer-Chips) hindurchgeht und danach durch das Etikett ersetzt wird. So bleiben Timer unberuehrt. */
 
@@ -29,22 +30,21 @@ function stepQtyMarks(r, step, text) {
     if (!r || !step || typeof stepIngredientMatch !== 'function') return [];
     text = String(text || '');
     if (!text) return [];
-    const items = stepIngredientMatch(r, step).items.filter(i => !i._ambiguous);
+    // Rest-Mengen («restliches Mehl»), vermutete Zuordnungen und Zutaten ohne Fundstelle bekommen keine Menge
+    // Positionen (_at) beziehen sich auf den Text, der angezeigt wird
+    const mstep = String(step.text || '') === text ? step : Object.assign({}, step, { text, _sourceIndex: step._sourceIndex !== undefined ? step._sourceIndex : (r.steps || []).indexOf(step) });
+    const items = stepIngredientMatch(r, mstep).items.filter(i => !i._ambiguous && !i._uncertain && !i._rest && i._at >= 0);
     if (!items.length) return [];
     const factor = servingsFactor(r, currentServings(r));
-    const words = [];
-    let m; STEP_QTY_WORD.lastIndex = 0;
-    while ((m = STEP_QTY_WORD.exec(text))) words.push({ w: m[0].toLowerCase(), start: m.index, end: m.index + m[0].length });
     const used = new Set(), marks = [];
-    items.forEach(i => {
+    items.slice().sort((a, b) => a._at - b._at).forEach(i => {
       const label = stepQtyLabel(i, factor);
       if (!label) return;
-      const keys = ingredientKeywords(i);
-      const hit = words.find(x => keys.some(k => tokenMatchesKeyword(x.w, k)));
-      if (!hit || used.has(hit.end)) return;
-      used.add(hit.end);
-      if (stepQtyPreceded(text, hit.start)) return;   // «200 g Mehl»: Menge steht schon da
-      marks.push({ pos: hit.end, label });
+      const end = i._at + i._len;
+      if (used.has(end)) return;
+      used.add(end);
+      if (stepQtyPreceded(text, i._at)) return;   // «200 g Mehl»: Menge steht schon da
+      marks.push({ pos: end, label });
     });
     marks.sort((a, b) => a.pos - b.pos);
     return marks.slice(0, 200);
