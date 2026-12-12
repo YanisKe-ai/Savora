@@ -92,12 +92,17 @@ async def main():
         await page.wait_for_function("() => _cookAlarm && _cookAlarm.iv === null", timeout=5000)
         b1 = await ev("window.__beeps"); await page.wait_for_timeout(2300)
         check('Nach 2 Minuten kein Ton mehr, Leiste bleibt bis zur Bestätigung', await ev("window.__beeps") == b1 and await ev("!!document.getElementById('cookAlarm')"))
-        await page.click('.cook-alarm-ok')
-        check('«Fertig» beendet Ton und Leiste', await ev("!document.getElementById('cookAlarm') && _cookAlarm === null"))
         done = await ev("() => { const r = document.querySelector('.cv3-timer'); return { st: r.dataset.state, t: r.textContent.replace(/\\s+/g, ' ').trim() }; }")
         check('Timerzeile zeigt «Zeit abgelaufen» mit OK', done['st'] == 'done' and 'Zeit abgelaufen' in done['t'] and 'OK' in done['t'], str(done))
+        await page.click('.cook-alarm-ok')
+        check('«Fertig» beendet Ton und Leiste', await ev("!document.getElementById('cookAlarm') && _cookAlarm === null"))
+        check('«Fertig» in der Leiste löscht den abgelaufenen Timer (Zeile wieder bereit)', await ev("document.querySelector('.cv3-timer').dataset.state") == 'idle')
+        # OK in der Timerzeile: neuer Timer läuft ab, Zeile bestätigt ihn selbst
+        await ev(f"() => {{ startTimer('{TID}', 600); const t = state.timers['{TID}']; t.endTime = Date.now() - 1; tickTimer('{TID}'); }}")
+        await page.wait_for_selector('.cv3-timer[data-state="done"]')
         await page.click('[data-action="cook-timer-ack"]')
-        check('OK beendet den abgelaufenen Timer (Zeile wieder bereit)', await ev("document.querySelector('.cv3-timer').dataset.state") == 'idle')
+        check('OK in der Timerzeile beendet den abgelaufenen Timer (Zeile wieder bereit)', await ev("document.querySelector('.cv3-timer').dataset.state") == 'idle')
+        await ev("() => cookAlarmStop()")
 
         # 7 Freihändig: Tippzonen sind bewusst entfernt; Tippen auf Karte oder Zutat wechselt den Schritt nicht
         async def tap(side):
