@@ -114,6 +114,23 @@ function cookbookStoreRead() {
 
 function cookbookBooks() { return cookbookStoreRead().books; }
 function cookbookById(id) { return cookbookBooks().find(b => b.id === id) || null; }
+/* B10: Drucktitel. Eigener Titel gewinnt; sonst gilt der Kochbuchname als Vorschlag, ausser die Person hat das Feld bewusst
+   geleert (config.titleCleared). Der Vorschlag wird nie gespeichert, nur angezeigt und gedruckt; wer ihn aendert oder leert, entscheidet selbst. */
+function cookbookTitleInfo(book) {
+  const cfg = (book && book.config) || {};
+  const own = String(cfg.title || '').trim();
+  if (own) return { title: own, suggested: false, cleared: false };
+  if (cfg.titleCleared === true) return { title: '', suggested: false, cleared: true };
+  const name = cookbookCleanName(book && book.name);
+  return { title: name, suggested: !!name, cleared: false };
+}
+function cookbookApplyTitleSuggestion(cfg) {
+  if (!cfg || String(cfg.title || '').trim()) return cfg;
+  let book = null; try { book = cookbookActiveBook(); } catch (e) { book = null; }
+  const info = cookbookTitleInfo(book);
+  if (info.suggested) { cfg.title = info.title; cfg.titleSuggested = true; }
+  return cfg;
+}
 function cookbookActiveBook() { const s = cookbookStoreRead(); return s.books.find(b => b.id === s.activeId) || s.books[0]; }
 
 /* Rohe Konfiguration des aktiven Projekts (kann eine Platzhalter-Konfiguration ohne items sein: dann gilt «alle Rezepte») */
@@ -324,6 +341,9 @@ function cookbookReview(cfg) {
   });
   const tn = (r) => r.title || 'Ohne Titel';
   if (noPhoto.length) out.push({ level: 'info', kind: 'no-photo', text: noPhoto.length === 1 ? `«${tn(noPhoto[0])}» hat kein Foto.` : `${noPhoto.length} Rezepte ohne Foto: ${noPhoto.map(tn).join(', ')}.`, target: noPhoto.length === 1 ? recipeTarget(noPhoto[0]) : null });
+  // B10: Drucktitel. Nie blockierend; nennt, was auf dem Titelblatt steht.
+  if (cfg.titleSuggested) out.push({ level: 'info', kind: 'title-suggested', text: `Kein eigener Titel: Auf dem Titelblatt steht der Kochbuchname «${cfg.title}». Du kannst ihn ändern oder leer lassen.`, target: coverTarget });
+  else if (!String(cfg.title || '').trim()) out.push({ level: 'info', kind: 'no-title', text: 'Das Titelblatt hat keinen Titel. Das PDF wird ohne Titel gedruckt.', target: coverTarget });
   if (cfg.coverRecipeId) {
     const r = byId[cfg.coverRecipeId];
     if (!r || (!r.image && !r.imageId)) out.push({ level: 'check', text: 'Das gewählte Titelbild ist nicht mehr verfügbar.', target: coverTarget });
@@ -341,7 +361,8 @@ const _cookbookThumbCache = new Map();   // bookId -> { sig, url } | { sig, fail
 function cookbookThumbInput(book) {
   const raw = (book && book.config) || {};
   const cover = typeof coverSanitizeConfig === 'function' ? coverSanitizeConfig(raw.cover, false) : raw.cover;
-  return coverInputFromConfig({ ...raw, cover });
+  const ti = cookbookTitleInfo(book);
+  return coverInputFromConfig({ ...raw, title: ti.title, cover });
 }
 function cookbookThumbSig(book) { try { return JSON.stringify(cookbookThumbInput(book)); } catch (e) { return ''; } }
 function cookbookThumbHtml(b) {

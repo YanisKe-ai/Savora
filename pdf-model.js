@@ -424,7 +424,7 @@ function pdfNutritionNote(result, servings) {
   if (cov && cov.total > 0 && cov.counted < cov.total) {
     const names = (cov.missing || []).map((m) => m && m.name).filter(Boolean);
     const n = cov.total - cov.counted;
-    parts.push(names.length && names.length === n && n <= 2 ? 'Ohne ' + names.join(' und ') + ' gerechnet, die Werte sind eher etwas zu tief.' : n + ' Zutaten fehlen in der Rechnung, die Werte sind eher zu tief.');
+    parts.push(names.length && names.length === n && n <= 2 ? 'Ohne ' + names.join(' und ') + ' gerechnet, die Werte sind eher etwas zu tief.' : (n === 1 ? '1 Zutat fehlt' : n + ' Zutaten fehlen') + ' in der Rechnung, die Werte sind eher zu tief.');
   }
   if (result.rangeUsed) parts.push('Menge als Bereich angegeben, Ergebnis als Spanne.');
   if (result.needsServings) parts.push('Es fehlt die Angabe, was das Rezept ergibt. Deshalb gelten die Nährwerte für das ganze Rezept. Trage ein, was das Rezept ergibt, um Werte pro Portion zu sehen.');   // gleicher Satz wie in der App (nutrition-ui.js)

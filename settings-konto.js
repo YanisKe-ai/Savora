@@ -390,20 +390,34 @@ async function kdHandleImportFile(file) {
    4. Ohne Internet
    ====================================================================== */
 /* Zuordnung der vom Service Worker gemeldeten fehlenden Dateien zu Gruppen (nur Pfade, keine Cache-Namen) */
+/* B11: «App» sind nur die Dateien, ohne die Savora offline nicht startet (Installation). Grosse optionale Dateien (Cover in voller Grösse,
+   Profilbilder, PDF-Vorschau, Nährwertdaten, Texterkennung) bekommen eigene Zeilen: sie lassen sich per «Offline-Inhalte laden» holen.
+   Vorher landeten Profilbilder und Texterkennung unter «App» mit dem falschen Rat «Öffne Savora mit Internetverbindung». */
+const KD_OFFLINE_OPTIONAL_RX = /assets\/profilbilder\/|assets\/covers\/(?!thumbs\/)|swiss-fcd|vendor\/pdfjs\/|vendor\/tesseract\//;
+const KD_OFFLINE_MAX_MB = 31;   // Summe der optionalen Dateien in sw.js (OPTIONAL_ASSETS), ein Test prüft die Grösse gegen die echten Dateien
 const KD_OFFLINE_GROUPS = [
-  { id: 'app', name: 'App', test: (p) => !/\.woff2$/.test(p) && !/\/covers\//.test(p) && !/pdfjs/.test(p) && !/swiss-fcd/.test(p) },
+  { id: 'app', name: 'App', test: (p) => !/\.woff2$/.test(p) && !KD_OFFLINE_OPTIONAL_RX.test(p) },
   { id: 'fonts', name: 'Schriften für App und PDF', test: (p) => /\.woff2$/.test(p) },
-  { id: 'covers', name: 'Cover', test: (p) => /\/covers\//.test(p) },
-  { id: 'pdf', name: 'PDF-Vorschau', test: (p) => /pdfjs/.test(p) },
+  { id: 'covers', name: 'Cover in voller Grösse', test: (p) => /assets\/covers\/(?!thumbs\/)/.test(p) },
+  { id: 'profile', name: 'Profilbilder', test: (p) => /assets\/profilbilder\//.test(p) },
+  { id: 'pdf', name: 'PDF-Vorschau', test: (p) => /vendor\/pdfjs\//.test(p) },
   { id: 'nutrition', name: 'Nährwertdaten', test: (p) => /swiss-fcd/.test(p) },
+  { id: 'ocr', name: 'Texterkennung für Fotoimport', test: (p) => /vendor\/tesseract\//.test(p) },
 ];
+const KD_OFFLINE_CORE = ['app', 'fonts'];   // fehlt hier etwas, startet Savora ohne Internet womöglich nicht; «Offline-Inhalte laden» kann das nicht beheben
+function kdOfflineCoreMissing() { const o = kd.offline; return KD_OFFLINE_GROUPS.filter(g => KD_OFFLINE_CORE.includes(g.id)).reduce((n, g) => n + o.missing.filter(g.test).length, 0); }
+function kdOfflineOptionalMissing() { const o = kd.offline; return KD_OFFLINE_GROUPS.filter(g => !KD_OFFLINE_CORE.includes(g.id)).reduce((n, g) => n + o.missing.filter(g.test).length, 0); }
 function kdOfflineStatusInfo() {
   const o = kd.offline;
   switch (o.phase) {
     case 'checking': return { title: 'Wird geprüft …', text: '', dot: 'sync-dot--busy' };
     case 'preparing': return { title: 'Inhalte werden geladen …', text: '', dot: 'sync-dot--busy' };
-    case 'ready': return { title: 'Offline bereit', text: 'Alle geprüften Inhalte sind auf diesem Gerät gespeichert.', dot: '' };
-    case 'partial': return { title: 'Teilweise verfügbar', text: o.note || 'Ein Teil der Inhalte fehlt noch. Mit «Offline-Inhalte laden» holst du ihn auf dieses Gerät.', dot: 'sync-dot--warn' };
+    case 'ready': return { title: 'Offline bereit', text: 'App und alle unten genannten Inhalte sind auf diesem Gerät gespeichert. Rezepte, Kochmodus und Einkaufsliste funktionieren ohne Internet.', dot: '' };
+    case 'partial': {
+      const core = kdOfflineCoreMissing(), opt = kdOfflineOptionalMissing();
+      if (core) return { title: 'App nicht vollständig gespeichert', text: o.note || 'Ohne Internet startet Savora vielleicht nicht. Öffne Savora mit Internetverbindung und lade die Seite neu.' + (opt ? ` Zusätzlich fehlen grössere Inhalte (bis rund ${KD_OFFLINE_MAX_MB} MB), die du mit «Offline-Inhalte laden» holen kannst.` : ''), dot: 'sync-dot--warn' };
+      return { title: 'Teilweise verfügbar', text: o.note || `Die App läuft ohne Internet. Grössere Inhalte fehlen noch (bis rund ${KD_OFFLINE_MAX_MB} MB). Sie werden nur geladen, wenn du «Offline-Inhalte laden» tippst.`, dot: 'sync-dot--warn' };
+    }
     case 'error': return { title: 'Offline-Inhalte konnten nicht geladen werden', text: o.note || 'Prüfe deine Verbindung und versuche es erneut.', dot: 'sync-dot--warn' };
     case 'notready': return { title: 'Noch nicht geprüft', text: 'Savora richtet sich beim ersten Start ein. Lade die Seite einmal neu und prüfe dann erneut.', dot: 'sync-dot--warn' };
     case 'unsupported': return { title: 'Nicht nötig', text: SavoraNative.isNative ? 'In der App sind die Inhalte schon auf dem Gerät.' : 'Dieser Browser unterstützt die Offline-Nutzung nicht.', dot: '' };
@@ -433,8 +447,9 @@ function kdOfflineBodyHtml() {
   const rows = kdOfflineRows().map(r => `<li class="kd-item ${r.ok ? 'kd-item--ok' : 'kd-item--miss'}"><span class="kd-item-mark" aria-hidden="true">${r.ok ? ICONS.check : '!'}</span><span class="kd-item-text"><span class="kd-item-name">${escapeHtml(r.name)}</span><span class="kd-sub">${escapeHtml(r.text)}</span></span></li>`).join('');
   const incomplete = o.phase === 'partial' || o.phase === 'error' || o.phase === 'notready' || o.phase === 'idle';
   const noNet = !kdOnline();
-  const storage = (incomplete && o.storage !== null && o.storage < 40) ? `<p class="kd-sub kd-sub--warn">Auf diesem Gerät sind nur noch rund ${Math.max(0, Math.round(o.storage))} MB Speicher frei. Die Offline-Inhalte brauchen mehr als 10 MB.</p>` : '';
-  const action = o.phase === 'unsupported' ? '' : (incomplete
+  const storage = (incomplete && o.storage !== null && o.storage < KD_OFFLINE_MAX_MB * 1.5) ? `<p class="kd-sub kd-sub--warn">Auf diesem Gerät sind nur noch rund ${Math.max(0, Math.round(o.storage))} MB Speicher frei. Die Offline-Inhalte brauchen bis zu rund ${KD_OFFLINE_MAX_MB} MB.</p>` : '';
+  const loadable = incomplete && !(o.phase === 'partial' && kdOfflineOptionalMissing() === 0);   // nur Kern fehlt: Laden hilft nicht, nur erneut prüfen
+  const action = o.phase === 'unsupported' ? '' : (loadable
     ? `<button type="button" class="primary-btn kd-btn" data-action="konto-offline-prepare" ${noNet || busy ? 'disabled' : ''}>Offline-Inhalte laden</button>${noNet ? '<p class="kd-sub">Keine Internetverbindung. Zum Laden brauchst du eine Verbindung.</p>' : ''}`
     : `<button type="button" class="ghost-btn kd-btn" data-action="konto-offline-check" ${busy ? 'disabled' : ''}>Erneut prüfen</button>`);
   return `<div id="kontoOfflineLive" role="status" aria-live="polite"><p class="kd-status"><span class="sync-dot ${info.dot}" aria-hidden="true"></span><strong class="kd-status-title">${escapeHtml(info.title)}</strong></p>${info.text ? `<p class="kd-sub">${escapeHtml(info.text)}</p>` : ''}${progress}</div>
@@ -453,7 +468,7 @@ function settingsOfflineView() {
   const body = kdLeadHtml('Prüfe, welche Inhalte ohne Internet auf diesem Gerät verfügbar sind.')
     + kdSection('kdOffStatus', 'Status', `<div id="kontoOfflineBox">${kdOfflineBodyHtml()}</div>`)
     + kdSection('kdOffStorage', 'Speicher auf diesem Gerät', `<div id="kontoStorageInfo" role="status" aria-live="polite">${kdStorageHtml(null)}</div>`)
-    + `<p class="kd-note">${ICONS.info}<span>Deine eigenen Rezepte und Fotos liegen auf diesem Gerät und sind auch ohne Internet da. Der Geräteabgleich, Freunde und der Abruf neuer Produktdaten brauchen eine Verbindung.</span></p>`;
+    + `<p class="kd-note">${ICONS.info}<span>Deine eigenen Rezepte und Fotos liegen auf diesem Gerät und sind auch ohne Internet da. Anmelden, Geräteabgleich, Freunde, Bibliothek, Veröffentlichen und der Abruf neuer Produktdaten brauchen eine Verbindung.</span></p>`;
   return kdPage('Ohne Internet', body) + kdModals();
 }
 async function kdOfflinePhotos() {
