@@ -770,7 +770,8 @@ async function handleActionV2(action, id, el, e) {
       if (typeof cookAlarmStop === 'function') cookAlarmStop();
       delete state.timers[tid];
       setTimeout(saveCookProgress, 0);
-      render();
+      if (state.modal) render();   // Timer-Übersicht offen: neu zeichnen
+      else { cookRefreshTimerRows(tid); refreshCookTimerBar(); }   // sonst nur die Zeile: die Karte springt nicht nach oben
       return true;
     }
     case 'rate-recipe': {   // v90: Stern setzen; derselbe Stern nochmal entfernt die Bewertung

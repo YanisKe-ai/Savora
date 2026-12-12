@@ -5413,6 +5413,9 @@ body:has(.toast) .timer-dock { translate: 0 -4.5rem; }   /* Abstand zu Toasts: s
 /* v0.96 Kochmodus «Rezeptkarte» (cook-card.js). Nur Savora-Tokens, gilt für hell und dunkel; nur innerhalb von .cv3.
    Rollen: Hintergrund --bg, Karte --card-bg, zweite Fläche --bg-elevated (dunkel: --card-bg), Text --text, Sekundär --text-muted,
    Kontur --border / --hairline, Akzent --accent, Text auf Akzent (hell: --card-bg, dunkel: --bg), Fokus --focus-ring. */
+.cv3-sheet { --cv-soft: var(--bg-elevated); --cv-on-accent: var(--card-bg); --cv-fs: 1.25rem; }   /* Fenster liegen neben dem Kochmodus im DOM: Variablen auch hier */
+[data-theme="dark"] .cv3-sheet { --cv-soft: var(--card-bg); --cv-on-accent: var(--bg); }
+.cv3-sheet :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .cookmode-overlay.cv3 { --cv-soft: var(--bg-elevated); --cv-on-accent: var(--card-bg); --cv-fs: 1.25rem; --cv-title: 1.75rem; --cv-pad: 1.25rem;
   position: fixed; inset: 0; z-index: var(--z-modal); display: flex; flex-direction: column; height: 100vh; height: 100dvh;
   background: var(--bg); color: var(--text); font-family: var(--font-sans); text-align: left; padding: 0; overflow: hidden; }
@@ -5576,3 +5579,9 @@ body:has(.toast) .timer-dock { translate: 0 -4.5rem; }   /* Abstand zu Toasts: s
 /* Breiter Bildschirm: ruhiger Abstand, Lesebreite bleibt begrenzt */
 @media (min-width: 768px) { .cookmode-overlay.cv3 { --cv-pad: 1.5rem; } .cv3-head { padding-left: 1.5rem; padding-right: 1.5rem; } }
 @media (prefers-reduced-motion: reduce) { .cv3-btn, .cv3-box { transition: none; } .cv3-btn:active:not(:disabled) { transform: none; } }
+@media (max-height: 480px) and (orientation: landscape) {   /* Handy quer: Kopf, Fortschritt und Fuss kompakter, damit Platz für die Karte bleibt */
+  .cv3-head { padding-top: calc(env(safe-area-inset-top, 0px) + 0.25rem); padding-bottom: 0; }
+  .cv3-progress { padding-top: 0; padding-bottom: 0.5rem; }
+  .cv3-foot { padding-top: 0.25rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.25rem); }
+  .cv3-btn { min-height: 2.75rem; }
+}
