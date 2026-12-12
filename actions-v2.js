@@ -762,6 +762,18 @@ async function handleActionV2(action, id, el, e) {
       try { localStorage.setItem('savora-cook-scale', String(state.cookScale)); } catch (err) {}
       render();
       return true;
+    case 'share-recipe-text': {   // Q B13: Rezept als lesbarer Text, natives Teilen mit Kopier-Rückfall, keine Veröffentlichung
+      const r = state.recipes.find(x => x.id === id);
+      if (!r) return true;
+      const text = recipePlainText(r);
+      if (state.modal) closeModal();
+      try {
+        if (navigator.share && !(window.matchMedia && matchMedia('(pointer: fine)').matches)) { await navigator.share({ title: r.title || 'Rezept', text }); return true; }
+      } catch (err) { if (err && err.name === 'AbortError') return true; }   // abgebrochen: nichts tun
+      try { await navigator.clipboard.writeText(text); showToast('Rezepttext kopiert'); }
+      catch (err) { openModal({ type: 'recipe-text', recipeId: id, text }); }   // ohne Zwischenablage: Text zum Markieren zeigen
+      return true;
+    }
     case 'cook-timer-pause':
       cookTimerPause(el.dataset.timerId);
       return true;

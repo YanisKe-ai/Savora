@@ -1107,6 +1107,7 @@ function detailView() {
     ${state.modal && state.modal.type === 'delete' ? deleteModal(r) : ''}
     ${state.modal && state.modal.type === 'detail-menu' ? detailMenuModal(r) : ''}
     ${state.modal && state.modal.type === 'share-menu' ? shareMenuModal(r) : ''}
+    ${state.modal && state.modal.type === 'recipe-text' ? recipeTextModal(state.modal) : ''}
     ${state.modal && state.modal.type === 'note' ? noteModal(r) : ''}
     ${rcolModalHtml()}
     ${linkModalsHtml(r)}
@@ -1140,10 +1141,35 @@ function recipePublishedPub(r) {
 function shareMenuItemsHtml(r, inMenu) {
   const item = (action, icon, label, hint) => `<button type="button" class="menu-item ${hint ? 'menu-item--hint' : ''}" data-action="${action}" data-id="${escapeAttr(r.id)}">${icon}<span class="menu-item-text"><span>${label}</span>${hint ? `<span class="menu-item-hint">${hint}</span>` : ''}</span></button>`;
   const pub = recipePublishedPub(r);
-  return item('share-open-send', ICONS.user || ICONS.share, 'An Freunde senden', 'Privat, nur an Freunde in Savora')
+  // Q B13: Rezepttext teilen oder kopieren, ohne Veröffentlichung (eigene Nutzeraktion, nichts wird hochgeladen)
+  return item('share-recipe-text', ICONS.copy || ICONS.share, 'Rezepttext teilen', 'Als Text kopieren oder an eine App senden, ohne Veröffentlichung')
+    + item('share-open-send', ICONS.user || ICONS.share, 'An Freunde senden', 'Privat, nur an Freunde in Savora')
     + (pub ? item('share-public-link', ICONS.link, 'Öffentlichen Link teilen', 'Link zur Veröffentlichung in der Rezeptbibliothek') : '')
     + (typeof libPublishMenuItemHtml === 'function' && !r.publicOrigin ? libPublishMenuItemHtml(r) : '')
     + (inMenu ? '' : item('share-recipe', ICONS.pdf, 'Als PDF exportieren'));   // im Menü steht «Als PDF exportieren» schon oben
+}
+// Q B13: Titel, Portionen, Zutaten (mit Gruppen), Schritte, Notiz und Quelle als lesbarer Text (Mengen wie in der Rezeptansicht)
+function recipePlainText(r) {
+  const lines = [r.title || 'Rezept'];
+  const serv = currentServings(r), factor = servingsFactor(r, serv);
+  if (r.servings) lines.push(typeof yieldText === 'function' ? yieldText(r, serv) : `Für ${serv} Portionen`);
+  const groups = getIngredientGroups(r).filter(g => g.ingredients.some(i => String(i.name || '').trim()));
+  if (groups.length) {
+    lines.push('', 'Zutaten');
+    groups.forEach(g => {
+      if (g.title && groups.length > 1) lines.push(g.title + ':');
+      g.ingredients.filter(i => String(i.name || '').trim()).forEach(i => { const a = scaledAmountLine(i, factor); lines.push('- ' + (a ? a + ' ' : '') + i.name); });
+    });
+  }
+  const steps = (r.steps || []).map(s => String(s && s.text || '').trim()).filter(Boolean);
+  if (steps.length) { lines.push('', 'Zubereitung'); steps.forEach((t, n) => lines.push(`${n + 1}. ${t}`)); }
+  if (r.notes && String(r.notes).trim()) lines.push('', 'Notiz', String(r.notes).trim());
+  if (r.source && String(r.source).trim()) lines.push('', 'Quelle: ' + String(r.source).trim());
+  return lines.join('\n');
+}
+function recipeTextModal(m) {
+  const r = state.recipes.find(x => x.id === m.recipeId);
+  return sheet('recipeTextTitle', 'Rezepttext', `<p class="hint-line">Text markieren und kopieren.</p><textarea class="recipe-text-copy" rows="12" readonly aria-label="Rezepttext">${escapeHtml(m.text || (r ? recipePlainText(r) : ''))}</textarea>`);
 }
 function shareMenuModal(r) {
   return sheet('share-menu-title', 'Teilen', `<div class="menu-list share-menu">${shareMenuItemsHtml(r)}</div>`);
