@@ -1,0 +1,133 @@
+{
+ "run_id": "qualitaetsupgrade-20261212",
+ "baseline": {
+  "repository": "YanisKe-ai/Savora",
+  "branch": "main",
+  "head": "8c1b6406",
+  "effective_working_state_snapshot": "/Users/yanis/Desktop/Savora/sicherungen/qualitaetsupgrade-20261212 (ungesicherte Nutzeränderungen: ios/App/App.xcodeproj/project.pbxproj als Patch, 3 unversionierte Dateien mit SHA256)",
+  "data_schema": "siehe Bestandsaufnahme"
+ },
+ "rollback": {
+  "manifest_path": "tools/runs/qualitaetsupgrade-20261212.json",
+  "exact_command": "python3 tools/savora_ruecknahme.py qualitaetsupgrade-20261212 --ausfuehren",
+  "chat_auftrag": "SAVORA ZURUECK",
+  "preflight_passed": false,
+  "final_copy_test_passed": false
+ },
+ "tasks": [
+  {
+   "id": "B01",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B02",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B03",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B04",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B05",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B06",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B07",
+   "status": "bereits_behoben",
+   "current_reproduction": "Behoben in 0.96.0/0.97.0 (Kochmodus Rezeptkarte, keine Mengen im Kochmodus-Text); Beleg folgt mit Test test_v96_kochmodus/test_kv4_kochmodus",
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B08",
+   "status": "bereits_behoben",
+   "current_reproduction": "Behoben in 0.96.0/0.97.0 (Kochmodus Rezeptkarte, keine Mengen im Kochmodus-Text); Beleg folgt mit Test test_v96_kochmodus/test_kv4_kochmodus",
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B09",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B10",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B11",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B12",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B13",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  },
+  {
+   "id": "B14",
+   "status": "geplant",
+   "current_reproduction": null,
+   "changed_files": [],
+   "verification": [],
+   "blocker": null
+  }
+ ],
+ "next_step": "Helfer A/B/C starten, Integrator: B09, B13, B14, Belege B07/B08",
+ "fehlgeschlagene_ansaetze": []
+}
