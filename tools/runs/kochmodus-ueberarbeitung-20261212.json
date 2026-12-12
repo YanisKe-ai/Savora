@@ -8,7 +8,8 @@
   "5c27b1615efc359c0419e5a09009e9a9614b59b7",
   "41527bff2d5d89d1148c2b969dcb3805249327b1",
   "5d4eb04b11891311962355d877baae209b8a05e2",
-  "01dd5c57b84b632b3d4b50f30379584deb9acac8"
+  "01dd5c57b84b632b3d4b50f30379584deb9acac8",
+  "5c2273fc2e0b39ef955821aae7de4205c23dd93c"
  ],
  "dateien": [
   "CHANGELOG.md",
@@ -27,7 +28,9 @@
   "tests/test_kv4_kochmodus.py",
   "tests/test_kv4_zutaten.py",
   "tests/test_paket37_visual.py",
-  "tests/test_v96_kochmodus.py"
+  "tests/test_v96_kochmodus.py",
+  "timer-dock.js",
+  "ui.js"
  ],
  "ausgeschlossen": [
   "tools/savora_ruecknahme.py",
@@ -42,15 +45,29 @@
   "Nutzerauftrag dafür: «SAVORA KOCHMODUS ZURUECK»."
  ],
  "pruefmatrix": {
-  "K01": "offen",
-  "K02": "offen",
-  "K03": "offen",
-  "K04": "offen",
-  "K05": "offen",
-  "K06": "offen",
-  "K07": "offen",
-  "K08": "offen",
-  "K09": "offen",
-  "K10": "offen"
+  "K01": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)",
+  "K02": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)",
+  "K03": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)",
+  "K04": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)",
+  "K05": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)",
+  "K06": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)",
+  "K07": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)",
+  "K08": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)",
+  "K09": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)",
+  "K10": "geprüft (automatisiert, Chromium mobil; nicht auf echtem iPhone)"
+ },
+ "nachweise": {
+  "tests": [
+   "tests/test_kv4_kochmodus.py",
+   "tests/test_kv4_zutaten.py",
+   "tests/test_v96_kochmodus.py"
+  ],
+  "rueckname_geprueft": "Kopie des finalen Stands: Ausgangsstand wiederhergestellt, spätere Änderung erhalten, Konflikt stoppt, zweiter Aufruf ändert nichts, Schnelltests grün",
+  "nicht_geprueft": [
+   "echtes iPhone/Safari",
+   "installierte PWA",
+   "Ton akustisch",
+   "gesperrtes Gerät"
+  ]
  }
 }
