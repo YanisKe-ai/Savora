@@ -355,68 +355,205 @@ function isMeasureUnit(u) {
 function ingredientText(i) {
   return (isMeasureUnit(i.unit) ? '' : String(i.unit) + ' ') + String(i.name || '');
 }
-function ingredientKeywords(i) {
+/* v0.97 (Kochmodus-Ueberarbeitung): Namensanalyse einer Zutat. keys = [{key, name}]: name=true fuer die Woerter des Zutatennamens
+   selbst, false fuer abgeleitete Grundwoerter (Trockenhefe -> hefe), Synonyme und Klammer-Nomen. head = letztes Namenswort
+   («brauner Zucker» -> zucker). purpose = Zweck bei «zum Ausrollen / zum Einfetten» (steht NICHT in keys). */
+function ingredientNameInfo(i) {
   const raw = ingredientText(i).toLowerCase();
+  const optional = /\boptional\b/.test(raw);
   let core = raw.replace(/\([^)]*\)/g, ' ').split(',')[0];
+  let purpose = '';
+  const pm = /\bzu[mr]\s+([a-zäöüß]+)/.exec(core);
+  if (pm && core.slice(0, pm.index).trim()) { purpose = pm[1]; core = core.slice(0, pm.index); }
   if (!core.trim()) core = raw.replace(/[()]/g, ' ');
   // Aus Klammern nur Nomen (im Deutschen gross geschrieben), z.B. "(alternativ Bauchspeck oder Bacon)".
   const paren = (ingredientText(i).match(/\(([^)]*)\)/g) || []).join(' ').split(/[^A-Za-zÄÖÜäöüßéèàç]+/).filter(w => /^[A-ZÄÖÜ]/.test(w)).join(' ').toLowerCase();
-  const words = stepWordTokens(core).filter(w => w.length >= 2 && !STEP_STOP_WORDS.has(w) && !/^\d/.test(w))
-    .concat(stepWordTokens(paren).filter(w => w.length >= 5 && !STEP_STOP_WORDS.has(w) && !STEP_ADJECTIVES.has(w)));
-  const keys = new Set();
-  words.forEach(w => {
-    keys.add(w);
-    STEP_BASE_WORDS.forEach(b => { if (w.length > b.length + 2 && w.endsWith(b)) keys.add(b); });
-    (INGREDIENT_SYNONYMS[w] || []).forEach(s => keys.add(s));
+  let words = stepWordTokens(core).filter(w => w.length >= 2 && !STEP_STOP_WORDS.has(w) && !/^\d/.test(w));
+  const noUnits = words.filter(w => !COUNT_UNIT_WORDS.has(w));
+  if (noUnits.length) words = noUnits;   // «kleine Prise Salz»: Prise ist keine Zutat
+  const pwords = stepWordTokens(paren).filter(w => w.length >= 5 && !STEP_STOP_WORDS.has(w) && !STEP_ADJECTIVES.has(w));
+  const keys = new Map();
+  const add = (k, isName) => { if (!keys.has(k) || isName) keys.set(k, !!(keys.get(k) || isName)); };
+  words.forEach(w => add(w, true));
+  words.concat(pwords).forEach(w => {
+    add(w, words.includes(w));
+    STEP_BASE_WORDS.forEach(b => { if (w.length > b.length + 2 && w.endsWith(b)) add(b, false); });
+    (INGREDIENT_SYNONYMS[w] || []).forEach(sy => add(sy, false));
   });
-  return Array.from(keys);
+  return { keys: Array.from(keys, ([key, name]) => ({ key, name })), words, head: words[words.length - 1] || '', optional, purpose };
 }
-function tokenMatchesKeyword(tok, key) {
-  if (tok === key) return true;
-  if (key.length <= 2) return ['er', 'ern'].some(s => tok === key + s); // Ei -> Eier, Eiern, aber nicht Eis
-  if (tok.length >= 4 && (tok === key + 'n' || tok === key + 'en' || tok === key + 'e' || tok === key + 's' || tok === key + 'er' || tok === key + 'es')) return true;
-  if (key.length >= 4 && tok.length >= 4 && (key === tok + 'n' || key === tok + 'en' || key === tok + 'e' || key === tok + 's')) return true;
-  if (key.length >= 5 && tok.length >= key.length + 3 && tok.endsWith(key)) return true; // Cayennepfeffer -> Pfeffer
-  if (tok.length >= 5 && key.length >= tok.length + 3 && key.startsWith(tok)) return true; // Paprika -> Paprikapulver
-  return false;
+function ingredientKeywords(i) { return ingredientNameInfo(i).keys.map(k => k.key); }
+/* 0 = kein Treffer, 2 = gleiches Wort (auch gebeugt), 1 = nur Teil eines zusammengesetzten Worts (Puderzucker ~ Zucker) */
+function tokenMatchKind(tok, key) {
+  if (tok === key) return 2;
+  if (key.length <= 2) return ['er', 'ern'].some(s => tok === key + s) ? 2 : 0; // Ei -> Eier, Eiern, aber nicht Eis
+  if (tok.length >= 4 && (tok === key + 'n' || tok === key + 'en' || tok === key + 'e' || tok === key + 's' || tok === key + 'er' || tok === key + 'es')) return 2;
+  if (key.length >= 4 && tok.length >= 4 && (key === tok + 'n' || key === tok + 'en' || key === tok + 'e' || key === tok + 's')) return 2;
+  if (key.length >= 5 && tok.length >= key.length + 3 && tok.endsWith(key)) return 1; // Cayennepfeffer -> Pfeffer
+  if (tok.length >= 5 && key.length >= tok.length + 3 && key.startsWith(tok)) return 1; // Paprika -> Paprikapulver
+  return 0;
 }
+function tokenMatchesKeyword(tok, key) { return tokenMatchKind(tok, key) > 0; }
 function ingredientIdentity(i, idx) { return i && i.id ? 'id:' + i.id : 'idx:' + idx; }
-function stepIngredientMatch(r, step) {
+function stepWordPositions(text) {
+  const out = [], re = /[a-zäöüßéèàç0-9]+/gi; text = String(text || '');
+  let m; while ((m = re.exec(text))) out.push({ w: m[0].toLowerCase(), start: m.index, end: m.index + m[0].length });
+  return out;
+}
+/* Beugung/Schreibweise von Eigenschaftswoertern angleichen: braunen/brauner -> braun, weissen/weißer -> weiss */
+function stepQualStem(w) { return String(w || '').toLowerCase().replace(/ß/g, 'ss').replace(/(?:er|en|em|es|e|s|n)$/, ''); }
+/* Zweckzutaten («etwas Mehl zum Ausrollen»): woran man im Schritt erkennt, dass genau dieser Zweck gemeint ist */
+function stepPurposeRegex(p) {
+  p = String(p || '');
+  if (/^(ausroll|bemehl|bestäub|bestaeub)/.test(p)) return /^(ausroll|ausgerollt|bemehl|bestäub|bestaeub)/;
+  if (/^(einfett|ausfett|befett)/.test(p)) return /^(einfett|ausfett|befett|gefett|eingefett|ausgefett)/;
+  if (/^bestreu/.test(p)) return /^bestreu/;
+  if (/^bestreich/.test(p)) return /^bestreich/;
+  if (/^(garnier|dekorier)/.test(p)) return /^(garnier|dekorier)/;
+  return null;
+}
+/* Rueckblickende Erwaehnung («beim Hinzufuegen der Milch», «Sollten sich ... Klumpen gebildet haben»): keine neue Zugabe */
+const STEP_RETRO_PHRASE = /\b(?:beim|bei|nach|durch)\s+(?:dem\s+)?(?:hinzufügen|hinzufuegen|hinzugeben|zugeben|zugabe|zufügen|zufuegen|einrühren|einruehren|unterrühren|unterruehren|untermischen|einarbeiten|dazugeben|zugiessen|eingiessen|einfüllen|einfuellen)\s+(?:der|des|von|vom|dem|den|die|das)(?:\s+[^\s.,;:!?]+){0,2}\s+$/i;
+const STEP_RETRO_COND = /^\s*(?:sollte|sollten|falls|wenn|sofern)\b/i;
+const STEP_RETRO_DONE = /\b(?:gebildet\s+(?:haben|hat)|geworden\s+(?:ist|sind)|entstanden\s+(?:ist|sind)|geklumpt|geronnen|ausgeflockt)\b/i;
+function stepIsRetrospective(text, start) {
+  const before = text.slice(0, start);
+  const cut = Math.max(before.lastIndexOf('. '), before.lastIndexOf('! '), before.lastIndexOf('? '), before.lastIndexOf('\n'));
+  const sentStart = cut < 0 ? 0 : cut + 2;
+  const sentence = text.slice(sentStart).split(/(?<=[.!?])\s/)[0];
+  if (STEP_RETRO_PHRASE.test(before.slice(sentStart) + ' ')) return true;
+  return STEP_RETRO_COND.test(sentence) && STEP_RETRO_DONE.test(sentence);
+}
+function stepEarlierIndexes(r, step) {
+  const steps = r.steps || [];
+  let idx = step && step._sourceIndex !== undefined ? step._sourceIndex : steps.indexOf(step);
+  if (idx === undefined || idx < 0) return new Set();
+  const seen = new Set();
+  for (let k = 0; k < idx; k++) if (steps[k] && String(steps[k].text || '').trim()) stepIngredientMatch(r, steps[k], { noRetro: true }).items.forEach(it => seen.add(it._index));
+  return seen;
+}
+function stepIngredientMatch(r, step, opts) {
+  opts = opts || {};
   const all = [];
   (r.ingredients || []).forEach((i, idx) => { if (i && String(i.name || '').trim() && !isIngredientHeaderRow(i)) all.push({ ...i, _index: idx }); });
   const groupOf = new Map();
-  getIngredientGroups(r).forEach(g => g.ingredients.forEach(i => groupOf.set(i._index, g.title)));
-  // 1. Festgelegte Zuordnung
+  const groups = getIngredientGroups(r);
+  groups.forEach(g => g.ingredients.forEach(i => groupOf.set(i._index, g.title)));
+  const text = String(step && step.text || '');
+  const toks = stepWordPositions(text);
+  const info = new Map(all.map(i => [i._index, ingredientNameInfo(i)]));
+  const decorate = (i, extra) => ({ ...i, _group: groupOf.get(i._index), _at: -1, _len: 0, _rest: false, _uncertain: false, ...extra });
+  const mentionOf = (idx, ti) => {   // Zusatzfelder fuer eine Erwaehnung an Wortnummer ti
+    const t = toks[ti]; if (!t) return { _at: -1, _len: 0, _rest: false };
+    let rest = false;
+    for (let k = ti - 1; k >= Math.max(0, ti - 2); k--) if (/^(restlich|übrig|uebrig|verbleibend)/.test(toks[k].w) || toks[k].w === 'rest') { rest = true; break; }
+    return { _at: t.start, _len: t.end - t.start, _rest: rest };
+  };
+  // 1. Festgelegte Zuordnung (Vorrang, unveraendert; Position nur zur Anzeige der Menge)
   if (step && Array.isArray(step.ingredientRefs)) {
     const refs = new Set(step.ingredientRefs);
-    return { items: all.filter(i => refs.has(ingredientIdentity(i, i._index))).map(i => ({ ...i, _group: groupOf.get(i._index) })), fixed: true, ambiguous: false };
+    const items = all.filter(i => refs.has(ingredientIdentity(i, i._index))).map(i => {
+      const keys = info.get(i._index).keys.map(k => k.key);
+      const ti = toks.findIndex(t => keys.some(k => tokenMatchesKeyword(t.w, k)));
+      return decorate(i, ti >= 0 ? mentionOf(i._index, ti) : {});
+    });
+    return { items, fixed: true, ambiguous: false };
   }
-  const tokens = stepWordTokens(step && step.text);
-  if (!tokens.length) return { items: [], fixed: false, ambiguous: false };
-  const hits = all.filter(i => ingredientKeywords(i).some(k => tokens.some(t => tokenMatchesKeyword(t, k))));
-  // 2. Gleichnamige Zutaten aus verschiedenen Gruppen aufloesen
-  const byName = {};
-  hits.forEach(i => { const k = ingredientKeywords(i)[0] || i.name.toLowerCase(); (byName[k] = byName[k] || []).push(i); });
-  const unique = Object.values(byName).filter(list => list.length === 1).map(list => list[0]);
+  if (!toks.length) return { items: [], fixed: false, ambiguous: false };
+  const named = groups.length > 1 || (groups.length === 1 && groups[0].title !== 'Zutaten');
+  // Zweckzutaten: Zweck im Schritt vorhanden?
+  const purposeAt = new Map();
+  all.forEach(i => { const inf = info.get(i._index); if (!inf.purpose) return; const re = stepPurposeRegex(inf.purpose); const ti = re ? toks.findIndex(t => re.test(t.w)) : -1; if (ti >= 0) purposeAt.set(i._index, ti); });
+  // 2. Kandidaten je Wort (nur die spezifischsten)
+  const perTok = [];   // { ti, cands:[idx], bare:boolean }
+  const strengthOf = (inf, t) => { let best = 0; inf.keys.forEach(k => { const kind = tokenMatchKind(t, k.key); if (!kind) return; const s = kind === 2 ? (k.name ? 3 : 2) : 1; if (s > best) best = s; }); return best; };
+  const earlier = (!opts.noRetro) ? { set: null } : null;
+  toks.forEach((t, ti) => {
+    let cands = [];
+    all.forEach(i => {
+      const inf = info.get(i._index);
+      let s = strengthOf(inf, t.w);
+      if (!s) return;
+      if (inf.words.length > 1 && inf.head && tokenMatchKind(t.w, inf.head) === 0 && toks[ti + 1] && tokenMatchKind(toks[ti + 1].w, inf.head) > 0) return;   // «brauner» in «brauner Zucker» ist nur Beiwort
+      if (inf.words.length > 1 && inf.head && tokenMatchKind(t.w, inf.head) === 0) s = Math.min(s, 1);
+      cands.push({ idx: i._index, s, purpose: !!inf.purpose });
+    });
+    if (!cands.length) return;
+    if (cands.some(c => c.purpose) && cands.some(c => !c.purpose)) {
+      // Zweckzutat nur, wenn der Zweck im Schritt vorkommt; sonst meint das Wort die Hauptzutat
+      cands = cands.filter(c => (c.purpose ? purposeAt.has(c.idx) : !cands.some(o => o.purpose && purposeAt.has(o.idx))));
+    }
+    if (!cands.length) return;
+    const top = Math.max(...cands.map(c => c.s));
+    cands = cands.filter(c => c.s === top);
+    // Rueckblickende Erwaehnung: schon in frueherem Schritt zugeordnet -> keine neue Zugabe
+    if (earlier && stepIsRetrospective(text, t.start)) {
+      if (!earlier.set) earlier.set = stepEarlierIndexes(r, step);
+      if (cands.some(c => earlier.set.has(c.idx))) return;
+    }
+    // Eigenschaftswort direkt davor («braunen Zucker») waehlt die passende Variante
+    let bare = false;
+    if (cands.length > 1) {
+      const prev = ti > 0 ? stepQualStem(toks[ti - 1].w) : '';
+      const hasQual = (c) => info.get(c.idx).words.slice(0, -1).some(w => stepQualStem(w) === prev);
+      const explicit = prev.length >= 3 ? cands.filter(hasQual) : [];
+      if (explicit.length) cands = explicit;
+      else {
+        const plain = cands.filter(c => info.get(c.idx).words.length <= 1);
+        if (plain.length && plain.length < cands.length) cands = plain;
+        else if (!plain.length && new Set(cands.map(c => info.get(c.idx).words.join(' '))).size > 1) bare = true;
+      }
+    }
+    perTok.push({ ti, cands: cands.map(c => c.idx), bare });
+  });
+  // Zweckzutaten, deren Zweck im Schritt steht, aber ohne eigene Erwaehnung des Namens
+  purposeAt.forEach((ti, idx) => { if (!perTok.some(p => p.cands.length === 1 && p.cands[0] === idx)) perTok.push({ ti, cands: [idx], bare: false, purposeOnly: true }); });
+  // 3. Eindeutige Zutaten sammeln
+  const chosen = new Map();   // idx -> erste Erwaehnung (Wortnummer) oder -1
+  const note = (idx, ti) => { if (!chosen.has(idx) || (ti >= 0 && (chosen.get(idx) < 0 || ti < chosen.get(idx)))) chosen.set(idx, ti); };
+  perTok.filter(p => p.cands.length === 1).forEach(p => note(p.cands[0], p.purposeOnly ? -1 : p.ti));
+  // 4. Gruppenabstimmung
   const votes = {};
-  unique.forEach(i => { const g = groupOf.get(i._index); if (g) votes[g] = (votes[g] || 0) + 1; });
-  tokens.forEach(t => Object.keys(votes).concat(getIngredientGroups(r).map(g => g.title)).forEach(g => { if (stepWordTokens(g).some(w => w.length >= 4 && tokenMatchesKeyword(t, w))) votes[g] = (votes[g] || 0) + 2; }));
+  chosen.forEach((ti, idx) => { const g = groupOf.get(idx); if (g && !info.get(idx).optional) votes[g] = (votes[g] || 0) + 1; });
+  toks.forEach(t => groups.forEach(g => { if (stepWordTokens(g.title).some(w => w.length >= 4 && tokenMatchesKeyword(t.w, w))) votes[g.title] = (votes[g.title] || 0) + 3; }));
   const ranked = Object.entries(votes).sort((a, b) => b[1] - a[1]);
   const winner = ranked.length && (ranked.length === 1 || ranked[0][1] > ranked[1][1]) ? ranked[0][0] : null;
   let ambiguous = false;
-  const items = [];
-  Object.values(byName).forEach(list => {
-    if (list.length === 1) { items.push(list[0]); return; }
-    // Beschreibende Woerter ("verquirlt") entscheiden zuerst, dann die Gruppe des Schritts.
-    const described = list.filter(i => stepWordTokens(String(i.name).split(',').slice(1).join(' ') + ' ' + (String(i.name).match(/\(([^)]*)\)/) || ['', ''])[1]).some(w => w.length >= 5 && tokens.some(t => t === w || (t.length >= 6 && w.length >= 6 && t.slice(0, 6) === w.slice(0, 6)))));
-    if (described.length === 1) { items.push(described[0]); return; }
+  const uncertain = new Set();
+  const seenUnresolved = new Set();
+  perTok.filter(p => p.cands.length > 1).forEach(p => {
+    const key = p.cands.join(',') + '|' + p.bare;
+    const list = p.cands.map(idx => all.find(i => i._index === idx));
+    const already = p.cands.filter(idx => chosen.has(idx));
+    if (already.length === 1) { note(already[0], p.ti); return; }
+    // optional gestuetzt? «optional Salz»
+    const nearOpt = toks.slice(Math.max(0, p.ti - 2), p.ti + 3).some(t => t.w === 'optional');
+    const optCands = p.cands.filter(idx => info.get(idx).optional);
+    if (nearOpt && optCands.length === 1) { note(optCands[0], p.ti); return; }
+    // beschreibende Woerter («verquirlt») entscheiden zuerst, dann die Gruppe des Schritts
+    const described = list.filter(i => stepWordTokens(String(i.name).split(',').slice(1).join(' ') + ' ' + (String(i.name).match(/\(([^)]*)\)/) || ['', ''])[1]).some(w => w.length >= 5 && toks.some(t => t.w === w || (t.w.length >= 6 && w.length >= 6 && t.w.slice(0, 6) === w.slice(0, 6)))));
+    if (described.length === 1) { note(described[0]._index, p.ti); return; }
     const inWinner = winner ? list.filter(i => groupOf.get(i._index) === winner) : [];
-    if (inWinner.length === 1) { items.push(inWinner[0]); return; }
+    if (inWinner.length === 1) { note(inWinner[0]._index, p.ti); return; }
+    if (seenUnresolved.has(key)) return;
+    seenUnresolved.add(key);
     ambiguous = true;
-    list.forEach(i => items.push(i));
+    if (!p.bare) p.cands.forEach(idx => { uncertain.add(idx); if (!chosen.has(idx)) chosen.set(idx, p.ti); });
+  });
+  // 5. Optionale Zutaten nur mit Rueckhalt im Schritt
+  const items = [];
+  chosen.forEach((ti, idx) => {
+    const inf = info.get(idx), g = groupOf.get(idx);
+    if (inf.optional && ti >= 0 && !uncertain.has(idx)) {
+      const near = toks.slice(Math.max(0, ti - 2), ti + 3).some(t => t.w === 'optional');
+      if (!near && named && !(winner && g === winner)) return;
+    }
+    const i = all.find(x => x._index === idx);
+    const m = ti >= 0 ? mentionOf(idx, ti) : { _at: -1, _len: 0, _rest: false };
+    items.push(decorate(i, { ...m, _ambiguous: uncertain.has(idx), _uncertain: uncertain.has(idx) }));
   });
   items.sort((a, b) => a._index - b._index);
-  return { items: items.map(i => ({ ...i, _group: groupOf.get(i._index), _ambiguous: ambiguous && (byName[ingredientKeywords(i)[0]] || []).length > 1 })), fixed: false, ambiguous };
+  return { items, fixed: false, ambiguous };
 }
 // Kompatibel zur bisherigen Signatur (Text statt Schritt-Objekt)
 function ingredientsForStep(r, stepOrText) {
