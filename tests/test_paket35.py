@@ -49,8 +49,9 @@ async def main():
         check('Ohne Eingaben: keine Textblöcke, Wortmarke und Datum', L['blocks'] == [] and L['logo'] and L['date']['text'] == '09.10.2026', json.dumps(L['date']))
         html = await ev("() => coverHtml(coverLayout({ templateId: 'tomate', date: '2026-10-09' }))")
         check('Ohne Eingaben kein Beispieltitel, kein Vorlagenname, kein Personenname', not any(w in html for w in ('Yanis', 'Keusch', 'Tomate', 'Mein persönliches', 'Kochbuch')), '')
-        cfg0 = await ev("() => { localStorage.removeItem(COOKBOOK_CONFIG_KEY); localStorage.removeItem(COOKBOOK_PROJECTS_KEY); coverEnsureConfig(); const c = getCookbookConfig(); return { t: c.title, a: c.author, s: c.subtitle, cover: c.cover }; }")
-        check('Neue Konfiguration: Titel, Name, Slogan leer, gültige Vorlage', cfg0['t'] == '' and cfg0['a'] == '' and cfg0['s'] == '' and cfg0['cover']['templateId'] in IDS, str(cfg0))
+        cfg0 = await ev("() => { localStorage.removeItem(COOKBOOK_CONFIG_KEY); localStorage.removeItem(COOKBOOK_PROJECTS_KEY); coverEnsureConfig(); const c = getCookbookConfig(); return { t: c.title, sug: !!c.titleSuggested, book: cookbookActiveBook().name, raw: cookbookGetRaw().title || '', a: c.author, s: c.subtitle, cover: c.cover }; }")
+        # 0.98.0 (B10): Titel ist ein Vorschlag aus dem Kochbuchnamen, gespeichert bleibt er leer
+        check('Neue Konfiguration: Titel nur als Vorschlag (Kochbuchname, nicht gespeichert), Name, Slogan leer, gültige Vorlage', cfg0['t'] == cfg0['book'] and cfg0['sug'] and cfg0['raw'] == '' and cfg0['a'] == '' and cfg0['s'] == '' and cfg0['cover']['templateId'] in IDS, str(cfg0))
 
         # ---------- 3. Datum ----------
         fm = await ev("() => ['2026-03-05', '2026-12-31', '2024-02-29', '2025-02-29', '', 'x', '2026-13-01'].map(coverFormatDate)")

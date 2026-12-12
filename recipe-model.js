@@ -766,7 +766,19 @@ function getCookbookConfig() {
 }
 function saveCookbookConfig(cfg) {
   const copy = { ...cfg }; delete copy.isDefault;
-  if (copy.titleSuggested) { copy.title = String(cookbookGetRaw().title || ''); }   // B10: der Vorschlag (Kochbuchname) wird nie still als eigener Titel gespeichert
+  if (copy.titleSuggested) {
+    // B10: der Vorschlag (Kochbuchname) wird nie still als eigener Titel gespeichert. Hat der Aufrufer den Titel geändert, gilt seine Eingabe.
+    let sug = ''; try { sug = cookbookTitleInfo(cookbookActiveBook()).title; } catch (e) { sug = ''; }
+    const t = String(copy.title || '').trim();
+    if (t === sug) copy.title = String(cookbookGetRaw().title || '');
+    else if (!t) { copy.title = ''; copy.titleCleared = true; }
+    else if ('titleCleared' in copy) delete copy.titleCleared;
+  } else {
+    // eigener Titel bewusst geleert: gemerkt, damit nicht wieder der Kochbuchname erscheint
+    const t = String(copy.title || '').trim();
+    if (t) { if ('titleCleared' in copy) delete copy.titleCleared; }
+    else if (String(cookbookGetRaw().title || '').trim()) copy.titleCleared = true;
+  }
   delete copy.titleSuggested;
   cookbookSetRaw(copy);   // schreibt ins aktive Projekt; die alte Einzelkonfiguration bleibt unberuehrt
 }
