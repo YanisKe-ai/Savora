@@ -213,11 +213,11 @@ function cookSheetInner(r, steps, idx) {
 /* ---------- Abschluss und Vorbereitung (gleiche Karte, gleiche Farben) ---------- */
 function cookShellHtml(r, inner, nav, extraCls) {
   return `<div class="cookmode-overlay cv3 ${extraCls || ''} cook-scale-${state.cookScale || 0}" role="main" aria-label="Kochmodus">
-    <header class="cv3-head">
+    <div class="cv3-head">
       <button type="button" class="cv3-icon" data-action="exit-cook" aria-label="Kochmodus schliessen">${ICONS.x}</button>
       <h1 class="cv3-title">${escapeHtml(r.title || 'Rezept')}</h1>
       <span class="cv3-icon-spacer" aria-hidden="true"></span>
-    </header>
+    </div>
     <div class="cookmode-body cv3-scroll">${inner}</div>
     <div class="cv3-foot"><div class="cv3-nav">${nav}</div></div>
   </div>`;
@@ -282,11 +282,11 @@ function cookCardView() {
   const refModal = state.modal && state.modal.type === 'step-ings' ? stepIngredientsModal(r, state.modal.stepIndex) : '';
   const linkModal = typeof cookLinkModalHtml === 'function' ? cookLinkModalHtml(r) : '';   // v84: «Passt dazu» als Vorschau
   return `${refModal}${linkModal}${cookSheetHtml(r, steps, idx)}<div class="cookmode-overlay cv3 cook-scale-${state.cookScale || 0}" role="main" aria-label="Kochmodus">
-    <header class="cv3-head">
+    <div class="cv3-head">
       <button type="button" class="cv3-icon" data-action="exit-cook" aria-label="Kochmodus schliessen">${ICONS.x}</button>
       <h1 class="cv3-title">${escapeHtml(r.title || 'Rezept')}</h1>
       <button type="button" class="cv3-icon" data-action="cook-sheet" data-sheet="menu" aria-haspopup="dialog" aria-label="Optionen: Schriftgrösse und mehr">${ICONS.moreH}</button>
-    </header>
+    </div>
     <div class="cv3-progress">
       <div class="cv3-progress-row"><span class="cv3-count"><span aria-hidden="true">${idx + 1} von ${total}</span><span class="sr-only cookmode-progress" aria-live="polite">Schritt ${idx + 1} von ${total}: ${escapeHtml(title)}</span></span>
         <button type="button" class="cv3-link" data-action="cook-sheet" data-sheet="steps" aria-haspopup="dialog">Alle Schritte</button></div>
