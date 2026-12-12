@@ -1507,7 +1507,7 @@ function shopSelectModal() {
   const byRecipe = {};
   m.items.forEach(it => { (byRecipe[it.recipeId] = byRecipe[it.recipeId] || []).push(it); });
   const multi = Object.keys(byRecipe).length > 1;
-  const dupCount = m.items.filter(it => it.dup).length;
+  const dupCount = m.items.filter(it => it.dup && !it.changed).length;
   return sheet('shop-select-title', 'In den Einkauf übernehmen', `
     ${m.pickBack ? `<button type="button" class="text-btn shop-back-btn" data-action="shop-back-to-pick">${ICONS.chevronLeft}<span>Zurück zur Auswahl</span></button>` : ''}
     <p class="hint-line">Wähle, was du wirklich brauchst. Gleiche Zutaten mit passender Einheit werden zusammengeführt.</p>
@@ -1517,7 +1517,7 @@ function shopSelectModal() {
         ${multi ? `<h4 class="shop-select-recipe">${escapeHtml(list[0].title)}</h4>` : ''}
         ${list.map(it => `<label class="shop-select-row ${it.dup ? 'is-dup' : ''}"><input type="checkbox" data-shop-key="${escapeHtml(it.key)}" ${it.selected ? 'checked' : ''}>
           <span class="ing-amount">${it.amount !== '' ? escapeHtml(shopAmountLine(it)) : escapeHtml(it.unit || '')}</span>
-          <span class="ing-name">${escapeHtml(it.name)}${it.dup ? ' <span class="shop-dup-tag">schon auf der Liste</span>' : ''}</span></label>`).join('')}
+          <span class="ing-name">${escapeHtml(it.name)}${it.changed ? ' <span class="shop-dup-tag">Menge geändert, wird aktualisiert</span>' : (it.dup ? ' <span class="shop-dup-tag">schon auf der Liste</span>' : '')}</span></label>`).join('')}
       `).join('')}
     </div>
     <div class="form-actions"><button class="ghost-btn" data-action="close-modal">Abbrechen</button><button class="primary-btn" data-action="confirm-shop-select">Hinzufügen</button></div>`);
@@ -1631,7 +1631,7 @@ function shopItemModal(i) {
       <div class="field"><label for="shopEditSection">Bereich</label><select id="shopEditSection">${SHOP_SECTIONS.map(s => `<option ${shopSectionFor(i) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     </div>
     <div class="field"><label for="shopEditName">Bezeichnung</label><input type="text" id="shopEditName" value="${escapeHtml(i.name)}"></div>
-    ${canSplit ? `<p class="hint-line">Zusammengeführt aus ${i.sources.length} Einträgen: ${escapeHtml(i.sources.map(s => `${s.amount !== '' ? shopAmountLine(s) : (s.unit || '')} ${s.title ? '(' + s.title + ')' : ''}`.trim()).join(', '))}</p>` : ''}
+    ${canSplit ? `<div class="shop-sources"><p class="hint-line">Zusammengeführt aus ${i.sources.length} Beiträgen:</p><ul class="shop-source-list">${i.sources.map((s, n) => `<li><span>${escapeHtml(`${s.amount !== '' && s.amount != null ? shopAmountLine(s) : (s.unit || 'ohne Menge')} ${s.manual ? '(von Hand)' : (s.title ? '(' + s.title + ')' : '')}`.trim())}</span><button type="button" class="text-btn" data-action="remove-shop-source" data-id="${escapeAttr(i.id)}" data-idx="${n}" aria-label="Beitrag ${escapeHtml(`${s.amount !== '' && s.amount != null ? shopAmountLine(s) : (s.unit || 'ohne Menge')} ${s.manual ? 'von Hand' : (s.title || '')}`.trim())} entfernen">Entfernen</button></li>`).join('')}</ul></div>` : ''}
     <div class="menu-list">
       <button class="menu-item" data-action="toggle-shop-have" data-id="${escapeAttr(i.id)}">${ICONS.box}<span>${i.have ? 'Doch noch einkaufen' : 'Bereits vorhanden'}</span></button>
       ${canSplit ? `<button class="menu-item" data-action="split-shop-item" data-id="${escapeAttr(i.id)}">${ICONS.split}<span>Zusammenführung trennen</span></button>` : ''}

@@ -679,8 +679,11 @@ const LEGACY_CATEGORY_TO_SECTION = {
   'Fleisch & Fisch': 'Fleisch und Fisch', 'Getreide & Backwaren': 'Backzutaten',
   'Konserven & Trockenware': 'Vorrat', 'Gewürze & Öle': 'Vorrat', 'Getränke': 'Sonstiges', 'Sonstiges': 'Sonstiges',
 };
+// Pasta, Reis und Getreideprodukte gehoeren in den Vorrat, nicht zu den Backzutaten (Mehl, Zucker, Hefe ...)
+const SHOP_PANTRY_STAPLE_RE = /spaghetti|pasta|penne|fusilli|tagliatelle|linguine|rigatoni|farfalle|maccheroni|makkaroni|lasagne|nudel|teigwaren|couscous|bulgur|quinoa|polenta|haferflocken|basmati|(^|[^a-zäöü])(reis|hirse|griess|grieß|müesli|muesli|cornflakes)/;
 function shopSectionFor(item) {
   if (item.section && SHOP_SECTIONS.includes(item.section)) return item.section;
+  if (SHOP_PANTRY_STAPLE_RE.test(String(item.name || '').toLowerCase())) return 'Vorrat';
   const legacy = typeof categorizeIngredient === 'function' ? categorizeIngredient(item.name) : 'Sonstiges';
   return LEGACY_CATEGORY_TO_SECTION[legacy] || 'Sonstiges';
 }
@@ -690,35 +693,44 @@ function shopSectionFor(item) {
    sonst entsteht eine eigene Zeile. Quellen bleiben pro Beitrag erhalten, damit der Nutzer eine
    Zusammenfuehrung wieder trennen kann. Gruppentitel kommen hier gar nicht erst an. */
 async function addSelectionToShopping(selection) {
-  let added = 0, merged = 0;
+  let added = 0, merged = 0, updated = 0;
+  const touched = new Set();   // Beitraege, die in diesem Durchlauf neu entstanden oder aktualisiert wurden (nie zweimal anfassen)
   for (const s of selection) {
     if (!s.name || isIngredientHeaderRow(s)) continue;
     const sq = shopQty(s);
     const numeric = qtyIsNumeric(sq);
+    const qtyless = !numeric && (s.amount === '' || s.amount == null);
     const source = { recipeId: s.recipeId || null, title: s.title || '', amount: numeric ? sq.min : '', unit: s.unit || '' };
     if (s.ref) { source.ref = s.ref; source.ing = String(s.name).trim().toLowerCase(); }   // Quelle merken: gegen stilles Doppel-Uebernehmen
     if (numeric && sq.max > sq.min) source.amountMax = sq.max;
-    const match = numeric ? shoppingFindMatch(s.name, s.unit) : null;
+    // Gleiche Plan-Eintrags-ID, aber andere Menge (Portionen geaendert): bestehenden Beitrag aktualisieren statt addieren
+    if (s.update && s.ref) {
+      const hit = shoppingFindSourceByRef(s.ref, s.name, touched);
+      if (hit && await shoppingUpdateSource(hit.item, hit.source, source, numeric ? sq : null)) { touched.add(hit.source); updated++; continue; }
+    }
+    const match = numeric ? shoppingFindMatch(s.name, s.unit) : (qtyless ? shoppingFindQtylessMatch(s.name, s.unit) : null);
     if (match) {
-      const conv = shoppingConvertQty(sq, s.unit, match.unit);
-      if (!conv) { await pushNewShoppingItem(s, numeric ? sq : null, source); added++; continue; }
-      if (!Array.isArray(match.sources)) {
-        match.sources = [{ recipeId: match.recipeId || null, title: '', amount: match.amount, unit: match.unit || '', ...(match.amountMax ? { amountMax: match.amountMax } : {}) }];
-      }
-      shoppingApplyQty(match, qtyAdd(shopQty(match), conv));
+      const conv = numeric ? shoppingConvertQty(sq, s.unit, match.unit) : sq;
+      if (conv === null) { await pushNewShoppingItem(s, sq, source); touched.add(source); added++; continue; }
+      shoppingEnsureSources(match);
+      if (numeric) shoppingApplyQty(match, qtyAdd(shopQty(match), conv));
       match.sources.push(source);
+      touched.add(source);
       await dbPutShopping(match);
       merged++;
     } else {
       await pushNewShoppingItem(s, numeric ? sq : null, source);
+      touched.add(source);
       added++;
     }
   }
-  return { added, merged };
+  return { added, merged, updated };
 }
 async function pushNewShoppingItem(s, q, source) {
   const item = { id: uid(), name: s.name, amount: '', unit: s.unit || '', checked: false, recipeId: s.recipeId || null, createdAt: Date.now(), sources: [source] };
   if (q) shoppingApplyQty(item, q);
+  const sec = typeof shoppingRememberedSection === 'function' ? shoppingRememberedSection(s.name) : '';
+  if (sec) { item.section = sec; item.sectionUser = true; }   // fruehere Wahl des Nutzers fuer diese Zutat
   await dbPutShopping(item);
   state.shopping.push(item);
 }

@@ -227,11 +227,11 @@ async def main():
           await new Promise(r => setTimeout(r, 300));
           await addSelectionToShopping([{ name: 'Mehl', amount: 200, unit: 'g', recipeId: 'a', title: 'A' }]);
           const manual = state.shopping.filter(i => i.name === 'Mehl').map(i => [shopAmountLine(i), !!i.manual]);
-          const e = state.shopping.find(i => i.name === 'Mehl' && !i.manual); e.edited = true; await dbPutShopping(e);
+          const e = state.shopping.find(i => i.name === 'Mehl'); e.edited = true; await dbPutShopping(e);
           await addSelectionToShopping([{ name: 'Mehl', amount: 100, unit: 'g', recipeId: 'c', title: 'C' }]);
           return [manual, state.shopping.filter(i => i.name === 'Mehl').map(i => shopAmountLine(i)).sort()]; }""")
-        check('Manuell eingetragene Menge bleibt: Rezept-Zutat bekommt eine eigene Zeile', man[0] == [['500 g', True], ['200 g', False]] or sorted(man[0]) == sorted([['500 g', True], ['200 g', False]]), str(man[0]))
-        check('Von Hand geänderte Zeile (edited) wird nicht überschrieben', man[1] == ['100 g', '200 g', '500 g'], str(man[1]))
+        check('Qualitätsupgrade B04: von Hand eingetragene 500 g und Rezept 200 g = eine Zeile 700 g', man[0] == [['700 g', True]], str(man[0]))
+        check('Von Hand geänderte Zeile (edited) wird nicht überschrieben', man[1] == ['100 g', '700 g'], str(man[1]))
         # UI: Speichern im Dialog setzt edited
         edited = await ev("""async () => { const it = state.shopping.find(i => i.name === 'Mehl' && !i.manual && !i.edited); return it ? it.id : null; }""")
         # Abhaken ohne Springen
