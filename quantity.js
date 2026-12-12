@@ -182,6 +182,12 @@ function qtyParseLine(line) {
   if (!s) return null;
   const flags = [];
   const none = () => ({ amount: '', unit: '', name: s, kind: 'missing', flags });
+  // «Optional: 30 g Parmesan», «optional 30 g Parmesan»: Menge und Einheit lesen, der Hinweis bleibt wie bei «30 g Parmesan (optional)» als «(optional)» am Namen
+  const om = /^(?:optional(?:e[rsn]?)?|wer mag)\s*(?:[:–—-]\s*|\s+(?=[\d½¼¾⅓⅔⅛]))(.+)$/i.exec(s);
+  if (om) {
+    const inner = qtyParseLine(om[1]);
+    if (inner && String(inner.amount || '').trim() && inner.name) { inner.name = /\boptional\b/i.test(inner.name) ? inner.name : inner.name + ' (optional)'; return inner; }
+  }
   // Qualitative Angabe vorn: "etwas Pfeffer", "nach Geschmack Salz"
   let qm = /^(etwas|ein wenig|ein bisschen|nach geschmack|nach belieben|einige|ein paar)\s+(.+)$/i.exec(s);
   if (qm) return { amount: '', unit: '', name: s, kind: 'qualitative', flags };   // bleibt im Namen ("etwas Muskat"), wie bisher gespeichert
