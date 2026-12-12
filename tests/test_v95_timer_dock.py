@@ -16,10 +16,10 @@ async def start_cooking(page):
     ev = page.evaluate
     await ev("() => { localStorage.removeItem('savora-cook-progress'); state.timers = {}; }")
     await show(page, f"() => {{ state.activeRecipeId = '{RID}'; state.view = 'detail'; render(); }}", '.detail-main')
-    await page.click('[data-action="start-cook"]'); await page.wait_for_selector('.cook-mise')
-    await page.click('.cookmode-nav .primary'); await page.wait_for_selector('.cook-step-card')
-    await page.click('[data-action="cook-next"]'); await page.wait_for_selector('.cook-timer-start')
-    await page.click('.cook-timer-start')
+    await page.click('[data-action="start-cook"]'); await page.wait_for_selector('.cv3--mise')
+    await page.click('.cv3--mise .cv3-nav .cv3-btn--primary'); await page.wait_for_selector('.cv3-card:not(.cv3-mise)')
+    await page.click('[data-action="cook-next"]'); await page.wait_for_selector('.cv3-timer')
+    await page.click('.cv3-timer [data-action="toggle-timer"]')
     await page.wait_for_function(f"() => state.timers['{TID}'] && state.timers['{TID}'].running")
 
 async def leave_to_shopping(page):
@@ -67,7 +67,7 @@ async def main():
         # 3 Tippen: zurück in den Kochmodus beim richtigen Schritt, Fortschritt bleibt
         await ev(f"() => {{ checkedSetFor('{RID}').add(0); saveCookProgress(); }}")
         await page.click(f'#timerDock .timer-dock-main')
-        await page.wait_for_selector('.cook-step-card')
+        await page.wait_for_selector('.cv3-card')
         st = await ev(f"() => ({{ view: state.view, step: state.cookStepIndex, chk: Array.from(checkedSetFor('{RID}')), running: state.timers['{TID}'].running, dock: {DOCK}.hidden || !{DOCK}.classList.contains('is-in') }})")
         check('Tippen führt in den Kochmodus zu Schritt 2, Haken und Timer bleiben', st['view'] == 'cookmode' and st['step'] == 1 and 0 in st['chk'] and st['running'], str(st))
         await page.wait_for_function(f"() => !{DOCK}.classList.contains('is-in')")

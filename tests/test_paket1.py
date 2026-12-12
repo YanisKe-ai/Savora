@@ -36,7 +36,7 @@ async def main():
         check('Titel nur einmal sichtbar (Kopfzeile ausgeblendet)', m['titleW'] <= 2)
         check('Keine Zeile "Aus deinem eigenen Kochbuch"', 'Aus deinem eigenen Kochbuch' not in m['text'])
         await page.evaluate("document.querySelector('.cook-start-inline').click()")
-        await page.wait_for_selector('.cook-v2', timeout=5000)
+        await page.wait_for_selector('.cookmode-overlay.cv3', timeout=5000)
         check('Kochmodus startet ueber den Knopf', True)
         await page.evaluate("() => { state.view='detail'; state.activeRecipeId='r_legacy_1'; render(); }")
 

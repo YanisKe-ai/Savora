@@ -77,6 +77,7 @@ function updateTimerChipDOM(id) {
     b.innerHTML = cookTimerStartInner(id, parseInt(b.dataset.seconds, 10) || t.total || 0);
     b.setAttribute('aria-label', cookTimerStartLabel(id, parseInt(b.dataset.seconds, 10) || t.total || 0));
   });
+  if (typeof cookRefreshTimerRows === 'function') cookRefreshTimerRows(id);   // v0.96: Timerzeile in der Rezeptkarte
 }
 
 /* ---------- v89 Kochmodus: grosser Timer-Knopf unter dem Schritt ---------- */
@@ -168,6 +169,11 @@ function cookAlarmRender() {
       const ids = _cookAlarm ? Array.from(_cookAlarm.ids) : [];
       cookAlarmStop();
       if (b.dataset.cookAlarm === 'plus') ids.forEach(id => { if (state.timers[id]) timerPlusMinute(id); });
+      else {   // v0.96: «Fertig» beendet die abgelaufenen Timer ganz (Zeile in der Karte wieder «Starten»), keine zweite Bestätigung
+        ids.forEach(id => { const t = state.timers[id]; if (t && t.done) { delete state.timers[id]; if (typeof cookRefreshTimerRows === 'function') cookRefreshTimerRows(id); } });
+        refreshCookTimerBar();
+        setTimeout(saveCookProgress, 0);
+      }
     });
     document.body.appendChild(el);
   }
@@ -237,6 +243,10 @@ function cookSteps(r) {
     if (!section && typeof stepDisplayParts === 'function') {
       const parts = stepDisplayParts(e.text);
       if (parts.title) { section = parts.title; shownText = parts.text; }
+      else if (typeof cookTitleFromText === 'function') {   // v0.96: «Teig kneten: 5–7 Minuten kneten.» (Satz beginnt mit einer Zahl)
+        const t2 = cookTitleFromText(e.text);
+        if (t2) { section = t2.title; shownText = t2.text; }
+      }
     }
     out.push(Object.assign({}, e.step, { text: shownText, _section: section, _sourceIndex: e.sourceIndex }));
     section = '';
@@ -248,34 +258,22 @@ function currentCookRecipe() { return state.recipes.find(x => x.id === state.act
 
 function cookGoNext() {
   const r = currentCookRecipe();
-  if (!r) return;
+  if (!r || state.cookFinished) return;   // v0.96: auf dem Abschlussbild wechselt kein Wisch den Schritt
   if (state.cookMise && !state.cookStepIndex) { cookMiseDone(); return; }   // v89: aus der Vorbereitung geht «weiter» zu Schritt 1
   const steps = cookSteps(r);
-  if (state.cookStepIndex < steps.length - 1) { state.cookStepIndex++; if (typeof saveCookProgress === 'function') saveCookProgress(); render(); speakCurrentStepIfEnabled(); }
+  if (state.cookStepIndex < steps.length - 1) { state.cookStepIndex++; if (typeof saveCookProgress === 'function') saveCookProgress(); render(); }
 }
 
 function cookGoPrev() {
+  if (state.cookFinished) return;
   if (state.cookMise && !state.cookStepIndex) return;
-  if (state.cookStepIndex > 0) { state.cookStepIndex--; if (typeof saveCookProgress === 'function') saveCookProgress(); render(); speakCurrentStepIfEnabled(); }
-}
-
-function speakCurrentStepIfEnabled() {
-  if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
-  const r = currentCookRecipe();
-  if (!r) return;
-  const step = cookSteps(r)[state.cookStepIndex];
-  if (!step || !step.text) return;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(step.text);
-  utter.lang = 'de-DE';
-  utter.rate = 0.98;
-  window.speechSynthesis.speak(utter);
+  if (state.cookStepIndex > 0) { state.cookStepIndex--; if (typeof saveCookProgress === 'function') saveCookProgress(); render(); }
 }
 
 function bindCookSwipe() {
   // Wischen folgt dem Finger 1:1 und rollt mit Schwung aus (siehe motion.js)
   if (typeof bindCookSwipeMotion === 'function') bindCookSwipeMotion();
-  bindCookTapZones();
+  // v0.96: keine unsichtbaren Tippzonen mehr (linke/rechte Hälfte); weiter und zurück nur über sichtbare Knöpfe und Wischen
 }
 
 /* ---------- v89 Kochmodus: Mise en place (Vorbereitung vor Schritt 1) ----------
@@ -285,7 +283,6 @@ function cookMiseDone() {
   state.cookStepIndex = 0;
   if (typeof saveCookProgress === 'function') saveCookProgress();
   render();
-  speakCurrentStepIfEnabled();
 }
 function cookMiseToggle(el) {
   state.cookMiseChecked = state.cookMiseChecked || {};
@@ -301,46 +298,6 @@ function cookMiseToggle(el) {
   const c = document.getElementById('cookMiseCount');
   if (c) c.textContent = `${set.size} von ${total} bereit`;
 }
-function cookMiseView(r) {
-  const set = (state.cookMiseChecked && state.cookMiseChecked[r.id]) || new Set();
-  const factor = servingsFactor(r, currentServings(r));
-  const ings = realIngredients(r);
-  const tiles = ings.map(i => {
-    const idx = r.ingredients.indexOf(i);
-    const amt = scaledAmountLine(i, factor);
-    const on = set.has(idx);
-    return `<button type="button" class="cook-mise-tile ${on ? 'is-checked' : ''}" data-action="cook-mise-toggle" data-idx="${idx}" role="checkbox" aria-checked="${on}"><span class="check-box" aria-hidden="true">${ICONS.check}</span>${amt ? `<span class="cook-mise-amt">${escapeHtml(amt)}</span>` : ''}<span class="cook-mise-name">${escapeHtml(i.name)}</span></button>`;
-  }).join('');
-  return `<div class="cook-mise">
-      <h2 class="cook-mise-title">Alles bereit?</h2>
-      <p class="cook-mise-hint">Lege die Zutaten bereit und hake sie ab. <span id="cookMiseCount">${set.size} von ${ings.length} bereit</span></p>
-      <div class="cook-mise-grid">${tiles}</div>
-      <p class="cook-mise-tip">Tipp: Beim Kochen rechts tippen geht weiter, links zurück.</p>
-      ${cookVoiceSupported() ? `<div class="cook-voicectl-row">${cookVoiceButtonHtml()}<span>Freihändig mit «weiter», «zurück» und «Timer».</span></div>` : ''}
-    </div>`;
-}
-
-/* ---------- v89 Kochmodus: freihändig weiter ----------
-   Antippen der rechten Hälfte = weiter, linke Hälfte = zurück. Nicht auf Knöpfen, Links, Feldern
-   oder wenn Text markiert ist. Nach einem Wisch blockiert motion.js den Klick (preventDefault). */
-function bindCookTapZones() {
-  const body = document.querySelector('.cook-v2 .cookmode-body');
-  if (!body || body.dataset.tapBound || state.cookFinished || state.cookAllSteps || state.cookMise) return;
-  body.dataset.tapBound = '1';
-  body.addEventListener('click', (e) => {
-    if (e.defaultPrevented || e.button > 0) return;
-    // composedPath statt closest: ein Knopf kann seinen Inhalt waehrend des Klicks neu zeichnen (Timer), dann haengt e.target nicht mehr im Baum
-    const skip = 'button, a, input, textarea, select, label, [data-action], [role="checkbox"]';
-    if (!e.target.isConnected || e.composedPath().some(n => n.nodeType === 1 && n !== body && n.matches && n.matches(skip))) return;
-    const sel = window.getSelection ? String(window.getSelection()) : '';
-    if (sel.trim()) return;
-    const box = body.getBoundingClientRect();
-    if (!box.width) return;
-    const right = (e.clientX - box.left) > box.width / 2;
-    SavoraNative.haptic('light');
-    if (right) cookGoNext(); else cookGoPrev();
-  });
-}
 
 /* ---------- v89 Kochmodus: Sprachsteuerung «weiter», «zurück», «Timer» ----------
    Nur wenn der Browser Spracherkennung hat, nur bei offenem Kochmodus und nur, wenn eingeschaltet. */
@@ -350,14 +307,13 @@ function cookVoiceSupported() { return !!(window.SpeechRecognition || window.web
 function cookVoiceHandle(raw) {
   if (state.view !== 'cookmode') { state.cookVoiceControl = false; cookVoiceStop(); return; }   // Kochmodus verlassen (auch per Zurück-Geste)
   if (state.cookFinished) return;
-  if ('speechSynthesis' in window && window.speechSynthesis.speaking) return;   // nicht auf das eigene Vorlesen reagieren
   const t = String(raw || '').toLowerCase().trim();
   if (!t || t.split(/\s+/).length > 3) return;   // nur kurze Befehle, keine ganzen Sätze
   if (/\b(weiter|nächster|naechster|next)\b/.test(t)) { SavoraNative.haptic('light'); cookGoNext(); return; }
   if (/\b(zurück|zurueck|zurick)\b/.test(t)) { SavoraNative.haptic('light'); cookGoPrev(); return; }
   if (/\b(fertig|stopp|stop)\b/.test(t) && _cookAlarm) { cookAlarmStop(); return; }
   if (/\b(timer|wecker)\b/.test(t)) {
-    const b = Array.from(document.querySelectorAll('.cook-timer-start')).find(x => x.dataset.state === 'idle');
+    const b = document.querySelector('.cv3-timer[data-state="idle"] [data-action="toggle-timer"]');   // v0.96: Timerzeile der Rezeptkarte
     if (b) b.click();
   }
 }
@@ -408,7 +364,7 @@ function cookLastCookedHtml(r) {
 /* ---------- Kochmodus: Timer-Leiste (alle laufenden Timer, auch von anderen Schritten) ---------- */
 function cookTimerEntries(r) {
   const prefix = r.id + '-';
-  return Object.keys(state.timers).filter(id => id.indexOf(prefix) === 0 && (state.timers[id].running || state.timers[id].done)).map(id => {
+  return Object.keys(state.timers).filter(id => id.indexOf(prefix) === 0 && state.timers[id]).map(id => {   // laufend, pausiert oder abgelaufen
     const step = parseInt(id.slice(prefix.length), 10);
     return { id, step: isNaN(step) ? 0 : step, t: state.timers[id] };
   }).sort((a, b) => a.step - b.step);
@@ -428,7 +384,8 @@ function refreshCookTimerBar() {
   if (!box) return;
   const r = state.recipes.find(x => x.id === state.activeRecipeId);
   if (!r) return;
-  box.innerHTML = cookTimerBarHtml(r);
+  // v0.96: Rezeptkarte zeigt hier nur Timer anderer Schritte (der aktuelle steht in der Karte)
+  box.innerHTML = typeof cookOtherTimersHtml === 'function' ? cookOtherTimersHtml(r, Math.min(state.cookStepIndex || 0, Math.max(cookSteps(r).length - 1, 0))) : cookTimerBarHtml(r);
   box.hidden = !box.innerHTML.trim();
   box.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', onAction));
 }
@@ -436,14 +393,16 @@ function refreshCookTimerBar() {
 function timerPlusMinute(id) {
   const t = state.timers[id];
   if (!t) return;
-  if (t.done || !t.running) {
+  if (!t.done && !t.running) {   // v0.96: pausiert bleibt pausiert, nur die Restzeit wächst
+    t.remaining += 60; t.total = (t.total || 0) + 60;
+  } else if (t.done) {
     t.done = false; t.running = true; t.remaining = 60; t.total = Math.max(t.total || 0, 60); t.endTime = Date.now() + 60000;
     if (t.intervalId) clearInterval(t.intervalId);
     t.intervalId = setInterval(() => tickTimer(id), 1000);
   } else {
     t.endTime += 60000; t.remaining += 60; t.total = (t.total || 0) + 60;
   }
-  if (SavoraNative.isNative) {
+  if (SavoraNative.isNative && t.running) {
     SavoraNative.cancelTimer(id);
     const rec = (state.recipes || []).find((x) => x.id === state.activeRecipeId);
     SavoraNative.scheduleTimer(id, t.endTime, rec && rec.title);

@@ -33,7 +33,7 @@ async def main():
         more_d = await ev("() => document.querySelector('.page-title') && document.querySelector('.page-title').innerText")
         check('Seite «Mehr» hat auch auf dem Desktop den Titel «Mehr»', more_d == 'Mehr', str(more_d))
         await page.set_viewport_size({'width': 390, 'height': 844}); await page.wait_for_timeout(300)
-        chip = await ev("""() => { state.activeRecipeId = 'r_legacy_1'; state.view = 'cookmode'; state.cookStepIndex = 1; render(); const c = document.querySelector('.timer-chip'); const s = getComputedStyle(c, '::before'); return parseFloat(s.top) * -1 + parseFloat(s.bottom) * -1 + c.getBoundingClientRect().height; }""")
+        chip = await ev("""() => { state.activeRecipeId = 'r_legacy_1'; state.view = 'cookmode'; state.cookStepIndex = 1; render(); const c = document.querySelector('.cv3-timer [data-action=\"toggle-timer\"]'); const s = getComputedStyle(c, '::before'); return (parseFloat(s.top) || 0) * -1 + (parseFloat(s.bottom) || 0) * -1 + c.getBoundingClientRect().height; }""")
         check('Timer-Knopf hat eine Tippfläche von mindestens 44 px', chip >= 44, str(chip))
         nut = await ev("() => { state.view = 'detail'; state.activeRecipeId = 'r_legacy_2'; state.detailTab = 'nutrition'; render(); return document.querySelector('#panel-nutrition').innerHTML; }")
         check('Nährwerte-Reiter ohne doppelte Überschrift', 'section-heading' not in nut)

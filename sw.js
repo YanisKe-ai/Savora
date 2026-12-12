@@ -16,7 +16,7 @@
    - Kontrollierter Update-Flow: kein automatisches skipWaiting. Ein neuer Worker wartet, bis
      die Seite per postMessage({type:'SKIP_WAITING'}) explizit zustimmt.
 */
-const SW_VERSION = 'v138-komfort';
+const SW_VERSION = 'v139-rezeptkarte';
 const CACHE_SHELL = 'savora-shell-' + SW_VERSION;
 const CACHE_RUNTIME = 'savora-runtime-' + SW_VERSION;
 const CACHE_DATA = 'savora-data-' + SW_VERSION;
@@ -159,6 +159,7 @@ const SHELL_ASSETS = [
   './shop-swipe.js',
   './timer-dock.js',
   './step-extras.js',
+  './cook-card.js',
   './pdf-model.js',
   './backup.js',
   './motion.js',

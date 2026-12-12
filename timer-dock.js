@@ -25,20 +25,22 @@
     Object.keys(state.timers || {}).forEach(id => {
       const t = state.timers[id];
       if (!t) return;
-      if (!(t.running || (t.done && !t.ack))) return;
+      if (!(t.running || (t.done && !t.ack) || (!t.running && !t.done && t.remaining > 0))) return;   // v0.96: auch pausierte Timer
       const meta = metaFor(id, t);
       if (!meta || !(state.recipes || []).some(r => r.id === meta.recipeId)) return;   // Rezept gelöscht: keine Anzeige
       const remaining = t.running && t.endTime ? Math.max(0, Math.round((t.endTime - Date.now()) / 1000)) : (t.remaining || 0);
       out.push({ id, t, meta, remaining, done: !!t.done && !t.running });
     });
     // Fertige zuerst, dann der nächste ablaufende
-    out.sort((a, b) => (a.done === b.done ? a.remaining - b.remaining : (a.done ? -1 : 1)));
+    const rank = e => e.done ? 0 : e.t.running ? 1 : 2;   // v0.96: abgelaufen, laufend, dann pausiert
+    out.sort((a, b) => rank(a) - rank(b) || a.remaining - b.remaining);
     return out;
   }
   function shortName(e) {
     let n = String(e.meta.label || '').trim();
     if (!n) n = 'Schritt ' + ((e.meta.stepIdx || 0) + 1);
     if (n.length > MAX_NAME) { n = n.slice(0, MAX_NAME).replace(/\s+\S*$/, '') || n.slice(0, MAX_NAME); }
+    if (!e.done && e.t && !e.t.running) n += ' (pausiert)';   // v0.96: pausierter Timer steht still
     return n;
   }
   function speakRemaining(sec) {
