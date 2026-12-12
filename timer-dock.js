@@ -75,6 +75,7 @@
   function ackAll() {
     Object.keys(state.timers || {}).forEach(id => { const t = state.timers[id]; if (t && t.done && !t.running) t.ack = true; });
     if (typeof cookAlarmStop === 'function') cookAlarmStop();
+    if (typeof cookSaveAllTimers === 'function') cookSaveAllTimers();   // v0.97: bestätigt bleibt bestätigt, auch nach Neuladen
     update();
   }
   async function goToCook() {

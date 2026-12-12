@@ -696,6 +696,11 @@ async function handleActionV2(action, id, el, e) {
         });
         if (state.cookStepIndex > 0) setTimeout(() => showToast(`Fortgesetzt bei Schritt ${state.cookStepIndex + 1}`, 'info'), 50);
         state.cookMise = false;
+      } else if (typeof cookPositions === 'function' && cookPositions()[id]) {   // v0.97: Rezept wurde zwischendurch verlassen (z. B. über die Timerleiste)
+        const pos = cookPositions()[id];
+        state.cookStepIndex = Math.min(pos.step || 0, Math.max(0, cookSteps(r).length - 1));
+        state.checkedIngredients[id] = new Set(pos.checked || []);
+        state.cookMise = false;
       } else {
         state.cookStepIndex = 0;
         state.cookMise = realIngredients(r).length > 0;   // v89: neu begonnen, zuerst Mise en place (überspringbar)
@@ -801,7 +806,11 @@ async function handleActionV2(action, id, el, e) {
       if (!meta) return true;
       const row = document.querySelector(`.cv3-card .cv3-timer[data-cook-timer="${cssAttr(tid)}"]`);
       if (!state.modal && row && meta.recipeId === state.activeRecipeId) { row.scrollIntoView({ block: 'nearest', behavior: motionReduced() ? 'auto' : 'smooth' }); const b = row.querySelector('button'); if (b) b.focus({ preventScroll: true }); return true; }
-      if (meta.recipeId !== state.activeRecipeId) { saveCookProgress(); state.activeRecipeId = meta.recipeId; state.cookFinished = false; }
+      if (meta.recipeId !== state.activeRecipeId) {   // Position des aktuellen Rezepts bleibt gemerkt (savora-cook-positions), Häkchen des Ziels kommen zurück
+        saveCookProgress(); state.activeRecipeId = meta.recipeId; state.cookFinished = false; state.cookAllSteps = false; state.cookShowAllIngredients = false;
+        const pos = typeof cookPositions === 'function' ? cookPositions()[meta.recipeId] : null;
+        if (pos && !(state.checkedIngredients[meta.recipeId] && state.checkedIngredients[meta.recipeId].size)) state.checkedIngredients[meta.recipeId] = new Set(pos.checked || []);
+      }
       state.cookMise = false;
       state.cookStepIndex = meta.stepIdx || 0;
       saveCookProgress();
@@ -815,7 +824,8 @@ async function handleActionV2(action, id, el, e) {
     }
     case 'cook-timer-ack': {   // abgelaufenen Timer beenden: Ton aus, Zeile zurück auf «Starten»
       const tid = el.dataset.timerId;
-      if (typeof cookAlarmStop === 'function') cookAlarmStop();
+      // nur diesen Timer aus dem Alarm nehmen; andere abgelaufene Timer klingeln weiter
+      if (typeof _cookAlarm !== 'undefined' && _cookAlarm && _cookAlarm.ids && _cookAlarm.ids.has(tid)) { _cookAlarm.ids.delete(tid); if (!_cookAlarm.ids.size) cookAlarmStop(); else if (typeof cookAlarmRender === 'function') cookAlarmRender(); }
       delete state.timers[tid];
       setTimeout(saveCookProgress, 0);
       if (state.modal) render();   // Timer-Übersicht offen: neu zeichnen
@@ -888,6 +898,7 @@ async function handleActionV2(action, id, el, e) {
         delete state.timers[tid]; SavoraNative.cancelTimer(tid);
       });
       if (typeof cookSaveAllTimers === 'function') cookSaveAllTimers();   // beendete Timer nicht beim nächsten Start wieder herstellen
+      if (typeof cookForgetPosition === 'function') cookForgetPosition(r.id);   // fertig gekocht: nächstes Mal von vorn
       if (ended) setTimeout(() => showToast(ended === 1 ? 'Der Timer dieses Rezepts wurde beendet.' : `${ended} Timer dieses Rezepts wurden beendet.`), 400);   // v0.97: offen sagen
       state.cookFinished = false;
       state.cookStepIndex = 0;

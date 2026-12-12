@@ -121,7 +121,7 @@ function cookMinLabel(sec) { const m = Math.round(sec / 60); return sec % 60 || 
 function cookActionAfter(text, end) {
   // «1 Std. gehen lassen»: Punkt der Abkürzung überspringen
   const rest = String(text).slice(end).replace(/^\.(?=\s)/, '').split(/[.,;:!?(]/)[0].trim().split(/\s+/).filter(w => w && !/^(lang|etwa|ca\.?|sanft|bei|unter|im|in|auf|mit|zugedeckt|gelegentlich)$/i.test(w));
-  const words = rest.filter(w => /^[a-zäöüß-]+$/.test(w)).slice(0, 2);
+  const words = rest.filter(w => /^[a-zäöüß-]{3,}$/.test(w)).slice(0, 2);
   return words.length ? cookUpperFirst(words.join(' ')) : '';
 }
 // Zeitangaben eines Schritts fachlich deuten: Alternativen derselben Tätigkeit («Etwa 25 Minuten backen; je nach Form 20–30 Minuten»)
@@ -129,7 +129,9 @@ function cookActionAfter(text, end) {
 function cookTimerSpecs(step, idx, title, titleIsReal, rid) {
   const text = String(step._fullText || step.text || '');
   const durs = typeof parseDurations === 'function' ? parseDurations(text).filter(d => d.seconds > 0).sort((a, b) => a.index - b.index) : [];
-  const sentenceOf = (i) => (text.slice(0, i).match(/[.!?](\s|$)/g) || []).length;
+  // Satzgrenzen zählen, Abkürzungen («ca.», «Min.», «z. B.», «Std.») sind kein Satzende (gleiche Länge, damit Positionen stimmen)
+  const plain = text.replace(/\b(ca|z\.\s?B|bzw|evtl|ggf|min|std|sek|el|tl)\./gi, (m) => m.slice(0, -1) + ' ');
+  const sentenceOf = (i) => (plain.slice(0, i).match(/[.!?](\s|$)/g) || []).length;
   const specs = [];
   durs.forEach((d, n) => {
     const prev = specs[specs.length - 1];
@@ -182,6 +184,7 @@ function cookStepTimersHtml(step, idx, title, titleIsReal) {
 }
 // Zustandswechsel (Start, Pause, Ablauf) ohne ganzes Neuzeichnen: nur die Zeile ersetzen
 function cookRefreshTimerRows(id) {
+  let replaced = false;
   document.querySelectorAll(`.cv3-timer[data-cook-timer="${cssAttr(id)}"]`).forEach(row => {
     const now = cookTimerState(state.timers[id]);
     if (row.dataset.state === now) return;
@@ -190,11 +193,11 @@ function cookRefreshTimerRows(id) {
     const tmp = document.createElement('div');
     tmp.innerHTML = cookTimerRowHtml(id, spec && now === 'idle' ? cookChosenSeconds(spec) : (parseInt(row.dataset.seconds, 10) || 0), row.dataset.name || '', spec);
     const fresh = tmp.firstElementChild;
-    row.replaceWith(fresh);
+    row.replaceWith(fresh); replaced = true;
     fresh.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', onAction));
     if (hadFocus) { const b = fresh.querySelector('button'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
   });
-  if (typeof cookObserveTimers === 'function') cookObserveTimers();
+  if (replaced && typeof cookObserveTimers === 'function') cookObserveTimers();   // nur bei Zustandswechsel, nicht jede Sekunde
 }
 function cookTimerPause(id) {
   const t = state.timers[id];
@@ -520,9 +523,20 @@ function cookRestoreAllTimers() {
   });
   if (typeof refreshCookTimerBar === 'function') refreshCookTimerBar();
 }
-if (typeof saveCookProgress === 'function' && !saveCookProgress.__allTimers) {   // jeder gesicherte Kochfortschritt sichert auch alle Timer
+/* v0.97: Schritt und Häkchen je Rezept (der Kochfortschritt hat nur einen Platz; beim Wechsel über die Timerleiste geht so nichts verloren) */
+const COOK_POS_KEY = 'savora-cook-positions';
+function cookPositions() { try { return JSON.parse(localStorage.getItem(COOK_POS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function cookSavePosition() {
+  const rid = state.activeRecipeId; if (!rid || state.view !== 'cookmode' || state.cookFinished) return;
+  const all = cookPositions();
+  all[rid] = { step: state.cookStepIndex || 0, checked: Array.from((state.checkedIngredients && state.checkedIngredients[rid]) || []), savedAt: Date.now() };
+  Object.keys(all).forEach(k => { if (Date.now() - (all[k].savedAt || 0) > 14 * 86400000) delete all[k]; });   // alte Einträge nach 14 Tagen weg
+  try { localStorage.setItem(COOK_POS_KEY, JSON.stringify(all)); } catch (e) {}
+}
+function cookForgetPosition(rid) { const all = cookPositions(); if (all[rid]) { delete all[rid]; try { localStorage.setItem(COOK_POS_KEY, JSON.stringify(all)); } catch (e) {} } }
+if (typeof saveCookProgress === 'function' && !saveCookProgress.__allTimers) {   // jeder gesicherte Kochfortschritt sichert auch alle Timer und die Position
   const _saveCookProgress = saveCookProgress;
-  saveCookProgress = function () { const res = _saveCookProgress.apply(this, arguments); cookSaveAllTimers(); return res; };
+  saveCookProgress = function () { const res = _saveCookProgress.apply(this, arguments); cookSaveAllTimers(); cookSavePosition(); return res; };
   saveCookProgress.__allTimers = true;
 }
 window.addEventListener('load', () => { try { cookRestoreAllTimers(); } catch (e) {} });

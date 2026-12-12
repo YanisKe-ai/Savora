@@ -49,12 +49,16 @@ async def main():
             'Kartoffeln 20 Minuten kochen. Parallel Sauce 10 Minuten einkochen.': (2, [1200, 600]),
             'Bei 190 °C in einer 20 × 20 cm Form backen.': (0, []),
             '1 Stunde 15 Minuten ruhen lassen.': (1, [4500]),
+            'Etwa 25 Minuten backen (ca. 20–30 Minuten).': (1, [1500]),
+            'Ca. 25 Min. backen, je nach Ofen ca. 30 Min.': (1, [1500]),
         }
         for text, (cnt, secs) in cases.items():
             sp = await ev(SPECS, text)
             check(f'Zeitdeutung «{text[:40]}»: {cnt} Timer', len(sp) == cnt and [x['s'] for x in sp] == secs, sp)
         sp = await ev(SPECS, '10 Minuten köcheln, danach 5 Minuten ruhen lassen.')
         check('Zwei Tätigkeiten heissen nach der Tätigkeit', [x['n'] for x in sp] == ['Köcheln', 'Ruhen lassen'], sp)
+        sp = await ev(SPECS, 'Backen: 25 Minuten. z. B. bei 180 Grad.')
+        check('Tätigkeitsname ohne Abkürzungsreste', sp and sp[0]['n'] != 'Z', sp)
         sp = await ev(SPECS, 'Etwa 25 Minuten backen; je nach Form 20–30 Minuten.')
         check('K03: Backtimer 25 Min., wählbar 20/25/30', sp[0]['c'] == [1200, 1500, 1800] and sp[0]['n'] == 'Backen', sp)
         await openr(page, 't_cin', 6)
@@ -156,6 +160,19 @@ async def main():
         after = await ev("() => Object.keys(state.timers).sort()")
         paused = await ev("(id) => state.timers[id] && !state.timers[id].running && state.timers[id].remaining === 600", ptid)
         check('Neuladen: alle Timer wieder da, pausierter bleibt pausiert', after == before and paused, [len(before), len(after)])
+        # ---------- Position je Rezept beim Wechsel über die Timerleiste ----------
+        await openr(page, 't_kar', 2)
+        await ev("() => { checkedSetFor('t_kar').add(2); saveCookProgress(); }")
+        await openr(page, 't_cin', 0)
+        await ev("() => saveCookProgress()")
+        await ev("() => { const b = document.createElement('button'); b.dataset.action = 'start-cook'; return dispatchAction('start-cook', 't_kar', b, {}); }")
+        await page.wait_for_function("() => state.activeRecipeId === 't_kar' && state.view === 'cookmode'")
+        pos = await ev("() => ({ i: state.cookStepIndex, c: Array.from(checkedSetFor('t_kar')) })")
+        check('Rezeptwechsel: Schritt und Häkchen des anderen Rezepts bleiben', pos['i'] == 2 and 2 in pos['c'], pos)
+        # ---------- Bestätigung in der Timer-Anzeige bleibt nach Neuladen ----------
+        await ev("() => { const id = 't_pas-0-zz'; state.timers[id] = { total: 60, remaining: 0, running: false, done: true, ack: false, meta: { recipeId: 't_pas', stepIdx: 0, label: 'Zitronenpasta' } }; cookSaveAllTimers(); state.timers[id].ack = true; cookSaveAllTimers(); }")
+        saved = await ev("() => !!(JSON.parse(localStorage.getItem('savora-cook-timers')).timers['t_pas-0-zz'])")
+        check('Bestätigter Timer wird nicht wieder hergestellt', not saved)
         # ---------- Verlassen mit laufenden Timern ----------
         await openr(page, 't_cin', 0)
         await page.click('[data-action="exit-cook"]')
