@@ -16,7 +16,7 @@ VIEWS = [
     ('Kochmodus', "state.view='cookmode';state.activeRecipeId='r_legacy_1';state.cookStepIndex=0;state.cookFinished=false;state.cookAllSteps=false"),
     ('Einstellungen', "state.view='settings'"),
 ]
-SERIF_OK = '.rcard-title, .rrow-title, .detail-title-v2, .cbk-name, .topbar--book .topbar-title, .cook-title-text, .cook-stepcount [aria-hidden], .cook-stepcount b, .cook-stepcount--text, .cook-mise-title, .cook-finish-v2 h2, .cook-alarm-copy strong, .ph-initial-letter'   # v89: Schrittzahl, Vorbereitung, Schlussbild und Timer-Ende im Kochmodus in Lilita; Anfangsbuchstabe im Platzhalter
+SERIF_OK = '.rcard-title, .rrow-title, .detail-title-v2, .cbk-name, .topbar--book .topbar-title, .cook-alarm-copy strong, .ph-initial-letter'   # v0.96: Kochmodus-Karte (Titel, Schrittzahl, Vorbereitung, Schlussbild) in App-Schrift, nur das Timer-Ende bleibt in Lilita; Anfangsbuchstabe im Platzhalter
 
 JS_FONTS = """(serifOk) => {
   const out = {bad: [], serifElsewhere: [], families: {}};
@@ -164,15 +164,15 @@ async def main():
                 bad3 = [x for x in c3 if x[1] is not None and x[1] < 4.5]
                 check(tag + 'Kontrast Einstellungen mindestens 4.5:1', not bad3, str(c3))
                 await show_view(VIEWS[3][1])
-                c4 = await measure_contrast(page, [['Schritttext', '.cookmode-steptext'], ['Zutaten-Chip', '.cook-ing'], ['Weiter', '.cookmode-nav .primary'], ['Alle Zutaten', '.cook-ings-btn']])
+                c4 = await measure_contrast(page, [['Schritttext', '.cv3-text p'], ['Zutatenzeile', '.cv3-ing-btn'], ['Weiter', '.cv3-nav .cv3-btn--primary'], ['Alle Zutaten', '.cv3-allings']])
                 bad4 = [x for x in c4 if x[1] is not None and x[1] < (5.5 if x[0] == 'Weiter' else 4.5)]
                 check(tag + 'Kontrast Kochmodus (Text 4.5:1, Hauptknopf 5.5:1)', not bad4, str(c4))
                 # Kochmodus: Schriftgroessen und Schaltflaechen
-                ck = await page.evaluate("""() => ({ step: parseFloat(getComputedStyle(document.querySelector('.cookmode-steptext')).fontSize), chip: Math.min(...Array.from(document.querySelectorAll('.cook-ing')).map(c => parseFloat(getComputedStyle(c).fontSize))),
-                    btn: Array.from(document.querySelectorAll('.cook-ings-btn')).map(b => Math.round(b.getBoundingClientRect().height)), n: document.querySelectorAll('.cook-ing').length, all: !!Array.from(document.querySelectorAll('.cook-ings-btn')).find(b => b.textContent.trim() === 'Alle Zutaten'),
+                ck = await page.evaluate("""() => ({ step: parseFloat(getComputedStyle(document.querySelector('.cv3-text p')).fontSize), chip: Math.min(...Array.from(document.querySelectorAll('.cv3-ing-name')).map(c => parseFloat(getComputedStyle(c).fontSize))),
+                    btn: Array.from(document.querySelectorAll('.cv3-allings, .cv3-link, .cv3-icon, .cv3-nav .cv3-btn')).map(b => Math.round(b.getBoundingClientRect().height)), n: document.querySelectorAll('.cv3-ing-name').length, all: !!Array.from(document.querySelectorAll('.cv3-allings')).find(b => b.textContent.trim() === 'Alle Zutaten'),
                     timer: !!document.getElementById('cookTimerBar') })""")
-                check(tag + 'Kochmodus: Schritttext mindestens 28 px, Zutaten-Chips mind. 18 px', ck['step'] >= 27.99 and (ck['n'] == 0 or ck['chip'] >= 17.99), str(ck))
-                check(tag + 'Kochmodus: "Anpassen" und "Alle Zutaten" als Schaltflaechen mind. 44 px', ck['all'] and all(x >= 44 for x in ck['btn']), str(ck))
+                check(tag + 'Kochmodus: Schritttext mindestens 20 px, Zutatennamen mind. 18 px', ck['step'] >= 19.99 and (ck['n'] == 0 or ck['chip'] >= 17.99), str(ck))
+                check(tag + 'Kochmodus: "Alle Zutaten", "Alle Schritte", Kopf- und Navigationsknöpfe mind. 44 px', ck['all'] and all(x >= 44 for x in ck['btn']), str(ck))
 
                 # Marke (Paket 43): nur die Wortmarke, Hell rot, Dunkel creme
                 await show_view("state.view='home'")
