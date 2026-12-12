@@ -5650,3 +5650,7 @@ body:has(.toast) .timer-dock { translate: 0 -4.5rem; }   /* Abstand zu Toasts: s
 .import-found { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin: 0 0 0.5rem; font-size: 0.9375rem; line-height: 1.45; color: var(--text); }
 .import-found-item b { font-weight: 700; }
 .import-goto { min-height: 2.75rem; padding: 0 0.25rem; }
+/* Einkauf: Beitraege einer zusammengefuehrten Zeile (Entfernen einzelner Beitraege) */
+.shop-source-list { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.shop-source-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; font-size: 0.9375rem; }
+.shop-source-list .text-btn { min-height: 44px; padding: 0 0.5rem; color: var(--text-soft); text-decoration: underline; flex: none; }
