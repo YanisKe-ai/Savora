@@ -62,7 +62,7 @@ async def t_naehrwerte(p):
     await page.evaluate("() => document.querySelector('[data-action=nutrition-open-match]').click()")
     await page.wait_for_selector('.nutrition-modal-subtitle')
     sub = await page.evaluate("document.querySelector('.nutrition-modal-subtitle').textContent")
-    check('B03 Dialog: Zutaten insgesamt, erkannt, mit Menge, eingerechnet', sub.strip() == '7 Zutaten insgesamt, 6 als Lebensmittel erkannt, 5 mit Menge, 5 eingerechnet.', sub)
+    check('B03 Dialog: Zutaten insgesamt, erkannt, mit Menge, eingerechnet (nach B01 hat Parmesan 30 g, bleibt als optional ausgelassen)', sub.strip() == '7 Zutaten insgesamt, 6 als Lebensmittel erkannt, 6 mit Menge, 5 eingerechnet.', sub)
     sure = await page.evaluate("document.querySelector('.nutrition-sure-details summary').textContent")
     check('B03 Dialog: «6 erkannte Lebensmittel» statt «6 sicher erkannte Zutaten» bei 7 Zutaten', sure.strip() == '6 erkannte Lebensmittel anzeigen' and 'sicher' not in sure, sure)
     modal = await page.evaluate("document.querySelector('.modal-sheet').textContent")

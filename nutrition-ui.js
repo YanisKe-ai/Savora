@@ -130,7 +130,8 @@ function nutUiLedgerCounts(result) {
     recognized: L.filter((e) => e.recognized).length,         // als Lebensmittel erkannt
     withAmount: L.filter((e) => e.hasAmount).length,          // mit Menge
     counted: L.filter((e) => e.state === 'counted').length,   // tatsächlich eingerechnet
-    left: left.map((e) => ({ name: e.name, state: e.state, reason: e.reason, text: nutUiReasonText(e.reason) })),
+    // «Parmesan (optional)» mit Grund «optional»: das Wort nicht doppelt zeigen
+    left: left.map((e) => ({ name: e.reason === 'optional' ? String(e.name).replace(/\s*\(optional\)\s*$/i, '') : e.name, state: e.state, reason: e.reason, text: nutUiReasonText(e.reason) })),
   };
 }
 function nutUiCountText(c) {
