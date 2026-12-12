@@ -141,17 +141,17 @@ async def main():
         # F11 nächster Schritt: Timer bleibt, erscheint in der Leiste
         await page.click('.cv3-nav [data-action="cook-next"]'); await page.wait_for_function("() => state.cookStepIndex === 2")
         bar = await ev("(id) => ({ run: state.timers[id].running, bar: !document.getElementById('cookTimerBar').hidden, txt: document.getElementById('cookTimerBar').innerText })", tid)
-        check('F11: Timer läuft weiter und steht kompakt in der Leiste', bar['run'] and bar['bar'] and 'Teig kneten' in bar['txt'], bar)
+        check('F11: Timer läuft weiter und steht kompakt in der Leiste', bar['run'] and bar['bar'] and 'Kneten' in bar['txt'], bar)   # v0.97: Name nach der Tätigkeit
         # F12 zweiter Timer → «Timer (2)» bei einem dritten Schritt; aktueller Timer nicht doppelt
         await page.click('.cv3-timer [data-action="toggle-timer"]')
         dup = await ev("() => document.getElementById('cookTimerBar').innerText")
-        check('F12: aktueller Timer nicht doppelt in der Leiste', 'Teig ruhen' not in dup and 'Teig kneten' in dup, dup)
+        check('F12: aktueller Timer nicht doppelt in der Leiste', 'Gehen lassen' not in dup and 'Kneten' in dup, dup)
         await ev("() => { state.cookStepIndex = 3; render(); }"); await page.wait_for_selector('.cv3-otimer')
         t2 = await ev("() => document.getElementById('cookTimerBar').innerText")
         check('F12: zwei Timer anderer Schritte: «Timer (2)»', 'Timer (2)' in t2, t2)
-        await page.click('.cv3-otimer'); await page.wait_for_selector('.cv3-sheet .cv3-timer')
+        await page.click('.cv3-otimer-more'); await page.wait_for_selector('.cv3-sheet .cv3-timer')   # v0.97: «Timer (n)» öffnet die Übersicht
         rows = await ev("() => Array.from(document.querySelectorAll('.cv3-sheet .cv3-timer')).map(r => r.dataset.name)")
-        check('F12: Übersicht zeigt beide getrennt und beschriftet', len(rows) == 2 and 'Teig kneten' in rows and 'Teig ruhen lassen' in rows, rows)
+        check('F12: Übersicht zeigt beide getrennt und beschriftet', len(rows) == 2 and 'Kneten' in rows and 'Gehen lassen' in rows, rows)
         await page.keyboard.press('Escape'); await page.wait_for_function("() => !state.modal")
         # F13 zurück zum Schritt eines aktiven Timers: Zustand statt Neustart
         rem = await ev("(id) => state.timers[id].endTime", tid)
@@ -191,7 +191,7 @@ async def main():
         await page.keyboard.press('Escape'); await page.wait_for_function("() => !state.modal")
         fs = await ev("() => parseFloat(getComputedStyle(document.querySelector('.cv3-text p')).fontSize)")
         last = await ev("() => { const s = document.querySelector('.cv3-scroll'); s.scrollTop = s.scrollHeight; const n = document.querySelector('.cv3-allings').getBoundingClientRect(); return n.bottom <= document.querySelector('.cv3-foot').getBoundingClientRect().top + 0.5; }")
-        check('F05: «Sehr gross» vergrössert den Text, Fuss bleibt erreichbar', fs >= 25 and last, fs)
+        check('F05: «Sehr gross» vergrössert den Text, Fuss bleibt erreichbar', fs >= 23 and last, fs)   # v0.97: kompaktere Stufen (18/21/24 px)
         await ev("() => { state.cookScale = 0; render(); }")
         # Inhaltsfälle: viele Zutaten, lange Anleitung, ohne Zuordnung, zwei Zeiten, langer Titel
         await openr(page, 'r_mar', 0)

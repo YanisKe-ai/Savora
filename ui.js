@@ -936,7 +936,7 @@ async function dispatchAction(action, id, el, e) {
       const seconds = parseInt(el.dataset.seconds);
       const t = state.timers[id];
       if (!t || (!t.running && !t.done)) startTimer(id, seconds);
-      else if (t.done) { delete state.timers[id]; render(); }
+      else if (t.done) { delete state.timers[id]; if (typeof cookSaveAllTimers === 'function') cookSaveAllTimers(); render(); }
       break;
     }
     case 'export-pdf':

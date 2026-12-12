@@ -696,6 +696,11 @@ async function handleActionV2(action, id, el, e) {
         });
         if (state.cookStepIndex > 0) setTimeout(() => showToast(`Fortgesetzt bei Schritt ${state.cookStepIndex + 1}`, 'info'), 50);
         state.cookMise = false;
+      } else if (typeof cookPositions === 'function' && cookPositions()[id]) {   // v0.97: Rezept wurde zwischendurch verlassen (z. B. über die Timerleiste)
+        const pos = cookPositions()[id];
+        state.cookStepIndex = Math.min(pos.step || 0, Math.max(0, cookSteps(r).length - 1));
+        state.checkedIngredients[id] = new Set(pos.checked || []);
+        state.cookMise = false;
       } else {
         state.cookStepIndex = 0;
         state.cookMise = realIngredients(r).length > 0;   // v89: neu begonnen, zuerst Mise en place (überspringbar)
@@ -760,6 +765,58 @@ async function handleActionV2(action, id, el, e) {
     case 'cook-timer-pause':
       cookTimerPause(el.dataset.timerId);
       return true;
+    /* ----- v0.97 Timer: Abbrechen, Zurücksetzen, Dauer wählen, eigener Timer, zum Timer ----- */
+    case 'cook-timer-cancel':
+      cookTimerCancel(el.dataset.timerId);
+      if (state.modal && state.modal.type === 'cook-sheet') render();
+      return true;
+    case 'cook-timer-reset':
+      cookTimerReset(el.dataset.timerId);
+      if (state.modal && state.modal.type === 'cook-sheet') render();
+      return true;
+    case 'cook-timer-choose': {   // Dauer vor dem Start wählen (Richtwert-Spanne)
+      state.cookTimerChoice = state.cookTimerChoice || {};
+      state.cookTimerChoice[el.dataset.timerId] = parseInt(el.dataset.seconds, 10) || 0;
+      render();
+      return true;
+    }
+    case 'cook-timer-new': {   // eigener Timer aus der Übersicht, gleicher Timerzustand wie alle anderen
+      const nameEl = document.getElementById('cookNewTimerName'), minEl = document.getElementById('cookNewTimerMin');
+      const raw = String(minEl ? minEl.value : '').trim().replace(',', '.');
+      const min = Number(raw);
+      const fail = (msg) => { replaceModal(Object.assign({}, state.modal, { error: msg })); setTimeout(() => { const i = document.getElementById('cookNewTimerMin'); if (i) { i.value = raw; i.focus(); } }, 0); };
+      if (!raw) { fail('Bitte gib die Dauer in Minuten ein.'); return true; }
+      if (!Number.isFinite(min) || min <= 0) { fail('Die Dauer muss grösser als 0 sein.'); return true; }
+      if (min > 600) { fail('Höchstens 600 Minuten (10 Stunden).'); return true; }
+      const r = state.recipes.find(x => x.id === state.activeRecipeId);
+      if (!r) return true;
+      const sec = Math.round(min * 60);
+      const tid = `${r.id}-${Math.max(0, state.cookStepIndex || 0)}-m${Date.now().toString(36)}`;
+      const nm = String(nameEl ? nameEl.value : '').replace(/\s+/g, ' ').trim().slice(0, 40) || `Timer ${cookMinLabel(sec)}`;
+      state.timers[tid] = { total: sec, remaining: sec, running: false, done: false, name: nm, base: sec, meta: timerMetaFor(tid) };
+      startTimer(tid, sec);
+      setTimeout(saveCookProgress, 0);
+      replaceModal(Object.assign({}, state.modal, { error: null }));
+      showToast(`Timer «${nm}» läuft`);
+      return true;
+    }
+    case 'cook-timer-goto': {   // aus Leiste oder Übersicht: zum Timer (auch in einem anderen Rezept)
+      const tid = el.dataset.timerId, t = state.timers[tid];
+      const meta = t && cookTimerMeta(tid, t);
+      if (!meta) return true;
+      const row = document.querySelector(`.cv3-card .cv3-timer[data-cook-timer="${cssAttr(tid)}"]`);
+      if (!state.modal && row && meta.recipeId === state.activeRecipeId) { row.scrollIntoView({ block: 'nearest', behavior: motionReduced() ? 'auto' : 'smooth' }); const b = row.querySelector('button'); if (b) b.focus({ preventScroll: true }); return true; }
+      if (meta.recipeId !== state.activeRecipeId) {   // Position des aktuellen Rezepts bleibt gemerkt (savora-cook-positions), Häkchen des Ziels kommen zurück
+        saveCookProgress(); state.activeRecipeId = meta.recipeId; state.cookFinished = false; state.cookAllSteps = false; state.cookShowAllIngredients = false;
+        const pos = typeof cookPositions === 'function' ? cookPositions()[meta.recipeId] : null;
+        if (pos && !(state.checkedIngredients[meta.recipeId] && state.checkedIngredients[meta.recipeId].size)) state.checkedIngredients[meta.recipeId] = new Set(pos.checked || []);
+      }
+      state.cookMise = false;
+      state.cookStepIndex = meta.stepIdx || 0;
+      saveCookProgress();
+      if (state.modal) closeModal(); else render();
+      return true;
+    }
     case 'cook-timer-resume': {
       const t = state.timers[el.dataset.timerId];
       if (t && !t.running && !t.done) { startTimer(el.dataset.timerId, t.total || t.remaining || 60); setTimeout(saveCookProgress, 0); }
@@ -767,7 +824,8 @@ async function handleActionV2(action, id, el, e) {
     }
     case 'cook-timer-ack': {   // abgelaufenen Timer beenden: Ton aus, Zeile zurück auf «Starten»
       const tid = el.dataset.timerId;
-      if (typeof cookAlarmStop === 'function') cookAlarmStop();
+      // nur diesen Timer aus dem Alarm nehmen; andere abgelaufene Timer klingeln weiter
+      if (typeof _cookAlarm !== 'undefined' && _cookAlarm && _cookAlarm.ids && _cookAlarm.ids.has(tid)) { _cookAlarm.ids.delete(tid); if (!_cookAlarm.ids.size) cookAlarmStop(); else if (typeof cookAlarmRender === 'function') cookAlarmRender(); }
       delete state.timers[tid];
       setTimeout(saveCookProgress, 0);
       if (state.modal) render();   // Timer-Übersicht offen: neu zeichnen
@@ -813,6 +871,10 @@ async function handleActionV2(action, id, el, e) {
       /* v95: laufende und fertige Timer bleiben beim Verlassen erhalten (Timer-Pille, timer-dock.js) */
       state.cookFinished = false;
       history.back();
+      {   // v0.97: offen sagen, dass Timer weiterlaufen (keine versteckte Löschung)
+        const n = Object.values(state.timers || {}).filter(t => t && !t.done).length;
+        if (n) setTimeout(() => showToast(n === 1 ? 'Der Timer läuft weiter.' : `${n} Timer laufen weiter.`), 60);
+      }
       return true;
     case 'cook-complete': {
       const r = state.recipes.find(x => x.id === id);
@@ -827,12 +889,17 @@ async function handleActionV2(action, id, el, e) {
       checkedSetFor(r.id).clear();
       releaseWakeLock();
       // v95: nur die Timer dieses Rezepts beenden; Timer anderer Rezepte laufen weiter (Timer-Anzeige)
+      let ended = 0;
       Object.keys(state.timers).forEach(tid => {
         const t = state.timers[tid];
         if (!(t && t.meta ? t.meta.recipeId === r.id : String(tid).indexOf(r.id + '-') === 0)) return;
+        if (t && !t.done) ended++;
         if (t && t.intervalId) clearInterval(t.intervalId);
         delete state.timers[tid]; SavoraNative.cancelTimer(tid);
       });
+      if (typeof cookSaveAllTimers === 'function') cookSaveAllTimers();   // beendete Timer nicht beim nächsten Start wieder herstellen
+      if (typeof cookForgetPosition === 'function') cookForgetPosition(r.id);   // fertig gekocht: nächstes Mal von vorn
+      if (ended) setTimeout(() => showToast(ended === 1 ? 'Der Timer dieses Rezepts wurde beendet.' : `${ended} Timer dieses Rezepts wurden beendet.`), 400);   // v0.97: offen sagen
       state.cookFinished = false;
       state.cookStepIndex = 0;
       state.cookProgressHandled = true;

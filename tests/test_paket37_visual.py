@@ -171,7 +171,8 @@ async def main():
                 ck = await page.evaluate("""() => ({ step: parseFloat(getComputedStyle(document.querySelector('.cv3-text p')).fontSize), chip: Math.min(...Array.from(document.querySelectorAll('.cv3-ing-name')).map(c => parseFloat(getComputedStyle(c).fontSize))),
                     btn: Array.from(document.querySelectorAll('.cv3-allings, .cv3-link, .cv3-icon, .cv3-nav .cv3-btn')).map(b => Math.round(b.getBoundingClientRect().height)), n: document.querySelectorAll('.cv3-ing-name').length, all: !!Array.from(document.querySelectorAll('.cv3-allings')).find(b => b.textContent.trim() === 'Alle Zutaten'),
                     timer: !!document.getElementById('cookTimerBar') })""")
-                check(tag + 'Kochmodus: Schritttext mindestens 20 px, Zutatennamen mind. 18 px', ck['step'] >= 19.99 and (ck['n'] == 0 or ck['chip'] >= 17.99), str(ck))
+                # v0.97 (Auftrag Kochmodus-Überarbeitung): kompaktere Schrift, Anleitung 17 bis 19 px, Zutaten 15 bis 17 px
+                check(tag + 'Kochmodus: Schritttext mindestens 17 px, Zutatennamen mind. 15 px', ck['step'] >= 16.99 and (ck['n'] == 0 or ck['chip'] >= 14.99), str(ck))
                 check(tag + 'Kochmodus: "Alle Zutaten", "Alle Schritte", Kopf- und Navigationsknöpfe mind. 44 px', ck['all'] and all(x >= 44 for x in ck['btn']), str(ck))
 
                 # Marke (Paket 43): nur die Wortmarke, Hell rot, Dunkel creme
