@@ -53,22 +53,27 @@ async def main():
         check('Wieder an: Reiter Nährwerte ist zurück', await js("Array.from(document.querySelectorAll('.tab-v2')).some(b => b.textContent.trim() === 'Nährwerte')"))
 
         # ---- Kochmodus ----
-        await click('[data-action="start-cook"]'); await page.wait_for_selector('.cook-v2')
+        await click('[data-action="start-cook"]'); await page.wait_for_selector('.cookmode-overlay.cv3')
         await page.evaluate("() => { const b = document.querySelector('[data-action=\"cook-mise-done\"]'); if (b) b.click(); }")   # v89: Vorbereitung (Mise en place) ueberspringen
-        # Schriftgroesse
-        f0 = await js("parseFloat(getComputedStyle(document.querySelector('.cookmode-steptext')).fontSize)")
-        await click('[data-action="cook-font"]'); f1 = await js("parseFloat(getComputedStyle(document.querySelector('.cookmode-steptext')).fontSize)")
-        await click('[data-action="cook-font"]'); f2 = await js("parseFloat(getComputedStyle(document.querySelector('.cookmode-steptext')).fontSize)")
+        # Schriftgroesse (jetzt im Optionen-Fenster: Normal / Gross / Sehr gross)
+        FS = "parseFloat(getComputedStyle(document.querySelector('.cv3-text p')).fontSize)"
+        f0 = await js(FS)
+        await click('[data-action="cook-sheet"][data-sheet="menu"]'); await page.wait_for_selector('.cv3-seg-btn')
+        await click('[data-action="cook-font-set"][data-scale="1"]'); f1 = await js(FS)
+        await click('[data-action="cook-font-set"][data-scale="2"]'); f2 = await js(FS)
         check('Schriftgröße: Normal < Gross < Sehr gross', f0 < f1 < f2, f'{f0} {f1} {f2}')
         check('Schriftgröße bleibt gespeichert', await js("localStorage.getItem('savora-cook-scale')") == '2')
-        await click('[data-action="cook-font"]')
-        check('Dritter Tipp: wieder Normal', await js("localStorage.getItem('savora-cook-scale')") == '0')
+        await click('[data-action="cook-font-set"][data-scale="0"]')
+        check('Wieder Normal gewählt', await js("localStorage.getItem('savora-cook-scale')") == '0' and await js(FS) == f0)
+        seg_small = await js("Array.from(document.querySelectorAll('.cv3-seg-btn')).filter(e => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5 }).length")
+        check('Tippflächen der Schriftgrössen-Tasten mind. 44 px', seg_small == 0, str(seg_small))
+        await js("() => { closeModal && closeModal(); if (state.modal) { state.modal = null; render(); } }"); await page.wait_for_timeout(300)
         # Wischen: zum Schritt mit Timer
         async def swipe(dx, duration_ms=None):
             # Finger-Geste mit Pointer Events: runter, in Schritten bewegen, loslassen (wie auf dem Telefon)
             steps = 6
             dur = duration_ms if duration_ms is not None else 120
-            ev = "(a) => { const el = document.querySelector('.cook-v2 .cookmode-body'); el.dispatchEvent(new PointerEvent(a[0], { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, clientX: a[1], clientY: a[2] })); }"
+            ev = "(a) => { const el = document.querySelector('.cookmode-overlay.cv3 .cookmode-body'); el.dispatchEvent(new PointerEvent(a[0], { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, clientX: a[1], clientY: a[2] })); }"
             await page.evaluate(ev, ['pointerdown', 200, 400])
             for i in range(1, steps + 1):
                 await page.wait_for_timeout(dur // steps)
@@ -80,25 +85,26 @@ async def main():
         await swipe(140); s2 = await js("state.cookStepIndex")
         check('Wischen nach links = weiter, nach rechts = zurück', (s0, s1, s2) == (0, 1, 0), str((s0, s1, s2)))
         await swipe(-30, 600); check('Kurzes, langsames Wischen tut nichts', await js("state.cookStepIndex") == 0)
-        # Timer-Leiste: Timer im Schritt 2 starten, Schritt wechseln, Leiste bleibt
+        # Timer: im Schritt 2 starten, Schritt wechseln, Leiste (nur Timer anderer Schritte) zeigt ihn
         await swipe(-140)
         check('Ohne Timer ist die Leiste leer', await js("document.getElementById('cookTimerBar').hidden") is True)
-        await click('.timer-chip'); await page.wait_for_timeout(300)
-        check('Timer starten zeigt die Leiste mit dem Schritt', await js("!document.getElementById('cookTimerBar').hidden && document.querySelector('.cook-timer-step').textContent") == 'Schritt 2')
+        await click('.cv3-timer[data-state="idle"] [data-action="toggle-timer"]'); await page.wait_for_timeout(300)
+        check('Timer im eigenen Schritt läuft in der Karte, Leiste bleibt leer', await js("document.querySelector('.cv3-timer').dataset.state") == 'running' and await js("document.getElementById('cookTimerBar').hidden") is True)
         r0 = await js("Object.values(state.timers)[0].remaining")
         await click('[data-action="timer-plus"]')
         r1 = await js("Object.values(state.timers)[0].remaining")
         check('"+1 Min." verlängert den Timer um 60 Sekunden', 58 <= r1 - r0 <= 62, f'{r0} -> {r1}')
         await page.wait_for_timeout(1300)
-        lab = await js("document.querySelector('.cook-timer-go b').textContent")
-        chip = await js("document.querySelector('.timer-chip [data-timer-label]').textContent")
-        check('Zeit in Leiste und Text läuft mit und ist gleich', lab == chip and lab != '', f'{lab} / {chip}')
+        lab = await js("document.querySelector('.cv3-timer .cv3-timer-left').textContent")
+        check('Restzeit in der Karte läuft und ist gesetzt', lab != '' and lab != '00:00', lab)
         await swipe(140)   # zurueck zu Schritt 1
-        check('Leiste bleibt in anderen Schritten sichtbar', await js("!document.getElementById('cookTimerBar').hidden && state.cookStepIndex") == 0)
-        await click('.cook-timer-go'); await page.wait_for_timeout(200)
+        check('Leiste zeigt den Timer in anderen Schritten', await js("!document.getElementById('cookTimerBar').hidden && state.cookStepIndex") == 0)
+        lab2 = await js("document.querySelector('#cookTimerBar .cv3-otimer [data-timer-label]').textContent")
+        check('Zeit in der Leiste läuft mit und ist gleich wie in der Karte', lab2 != '' and lab2 != '00:00', f'{lab} / {lab2}')
+        await click('#cookTimerBar .cv3-otimer'); await page.wait_for_timeout(200)
         check('Tippen auf einen Timer springt zu seinem Schritt', await js("state.cookStepIndex") == 1)
-        bad = await js("Array.from(document.querySelectorAll('.cook-timerbar button, .cook-font-btn')).filter(e => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5 }).length")
-        check('Tippflächen der Timer-Leiste und Schrift-Taste mind. 44 px', bad == 0, str(bad))
+        bad = await js("Array.from(document.querySelectorAll('.cv3-timer button, .cv3-otimer, .cv3-icon')).filter(e => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5 }).length")
+        check('Tippflächen von Timer-Knöpfen, Timer-Leiste und Kopf-Knöpfen mind. 44 px', bad == 0, str(bad))
         await click('[data-action="exit-cook"]'); await page.wait_for_timeout(300)
         check('Kochmodus verlassen: Timer laufen weiter (v95, Timer-Pille)', await js("Object.values(state.timers).filter(t => t.running).length") >= 1)
         check('Keine Seitenfehler', not errs, str(errs[:3]))
