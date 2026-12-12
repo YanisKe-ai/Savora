@@ -64,7 +64,9 @@ async def main():
         await page.click('.cv3-card .cv3-timer [data-action="toggle-timer"]')
         bake = await ev("() => Object.entries(state.timers).filter(([id]) => id.startsWith('t_cin-6-')).map(([id, t]) => t.total)")
         check('K03: gewählte Dauer 30 Min. startet genau einen Timer', bake == [1800], bake)
-        # ---------- K01 Timer vor den Zutaten und immer erreichbar ----------
+        # ---------- K01 Timer vor den Zutaten und immer erreichbar (sehr grosse Schrift: langer Schritt) ----------
+        await ev("() => { state.cookScale = 2; }")
+        await page.set_viewport_size({'width': 390, 'height': 640})   # niedriger Bildschirm: der Schritt ist sicher länger als die Ansicht
         await openr(page, 't_cin', 0)
         order = await ev("() => { const t = document.querySelector('.cv3-card .cv3-timer'), i = document.querySelector('.cv3-card .cv3-ings'); return !!t && !!i && !!(t.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING); }")
         check('K01: Timerbereich vor der Zutatenliste', order)
@@ -82,6 +84,8 @@ async def main():
         await ev("() => { const s = document.querySelector('.cv3-scroll'); s.scrollTop = 0; }")
         await page.wait_for_function("(id) => !document.querySelector(`#cookTimerBar [data-timer-id=\"${id}\"]`)", arg=tid, timeout=3000)
         check('K01: wieder sichtbar → keine zweite Anzeige in der Leiste', True)
+        await ev("() => { state.cookScale = 0; }")
+        await page.set_viewport_size({'width': 390, 'height': 844})
         # ---------- K04 Timer anderer Rezepte ----------
         await openr(page, 't_kar', 3)
         bar = await ev("() => document.getElementById('cookTimerBar').innerText.replace(/\\s+/g, ' ')")
@@ -171,7 +175,7 @@ async def main():
                 page.on('pageerror', lambda e: errs.append(str(e)))
                 await goto(page); await page.evaluate(SEED)
                 tag = f'{w}x{h} {scheme}'
-                for rid, i in [('t_cin', 0), ('t_cin', 6), ('t_kar', 1)]:
+                for rid, i in [('t_cin', 0), ('t_cin', 6), ('t_kar', 0)]:
                     await openr(page, rid, i)
                     await page.click('.cv3-card .cv3-timer [data-action="toggle-timer"]')
                     ov = await page.evaluate(OVERFLOW_JS)

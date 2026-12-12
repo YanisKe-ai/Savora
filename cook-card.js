@@ -119,7 +119,8 @@ function cookMinLabel(sec) { const m = Math.round(sec / 60); return sec % 60 || 
 
 // Tätigkeit zur Zeitangabe: Wörter nach der Dauer bis zum Satzzeichen («10 Minuten köcheln» → «Köcheln»)
 function cookActionAfter(text, end) {
-  const rest = String(text).slice(end).split(/[.,;:!?(]/)[0].trim().split(/\s+/).filter(w => w && !/^(lang|etwa|ca\.?|sanft|bei|unter|im|in|auf|mit|zugedeckt|gelegentlich)$/i.test(w));
+  // «1 Std. gehen lassen»: Punkt der Abkürzung überspringen
+  const rest = String(text).slice(end).replace(/^\.(?=\s)/, '').split(/[.,;:!?(]/)[0].trim().split(/\s+/).filter(w => w && !/^(lang|etwa|ca\.?|sanft|bei|unter|im|in|auf|mit|zugedeckt|gelegentlich)$/i.test(w));
   const words = rest.filter(w => /^[a-zäöüß-]+$/.test(w)).slice(0, 2);
   return words.length ? cookUpperFirst(words.join(' ')) : '';
 }

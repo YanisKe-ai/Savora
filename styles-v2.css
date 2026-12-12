@@ -5644,3 +5644,4 @@ body:has(.toast) .timer-dock { translate: 0 -4.5rem; }   /* Abstand zu Toasts: s
 .cv3-btn--small { min-height: 2.75rem; font-size: 1rem; align-self: flex-start; }
 .cv3-sheet .cv3-ing-here { color: var(--text-muted); font-weight: 600; }
 @media (max-width: 359px) { .cv3-newtimer-row { grid-template-columns: 1fr; } .cv3-timer-choices { margin-left: 0; } }
+.cv3-card .cv3-timer[data-state="running"] .cv3-timer-icon, .cv3-card .cv3-timer[data-state="paused"] .cv3-timer-icon { display: none; }   /* Platz für Zustand und Zeit, die Zeit zeigt selbst, dass ein Timer läuft */
