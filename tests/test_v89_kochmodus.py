@@ -1,5 +1,5 @@
 """v89 D Kochmodus: Mise en place, grosser Timer-Knopf, Timer-Ende mit wiederholtem Ton und Tomatenleiste,
-Kopf «2/3» in Lilita, freihändig (Antippen links/rechts, Sprachbefehle), Zutaten-Pillen, Tomatenakzent,
+Kopf «2 von 3» (v0.96: App-Schrift, hell/dunkel nach App), freihändig (Sprachbefehle im Optionen-Fenster; Tippzonen und Vorlesen bewusst entfernt), Zutatenzeilen, App-Akzent,
 Schlussbild und Kochverlauf (cookLog, «Zuletzt gekocht am …»)."""
 import asyncio, sys
 import os as _os; sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
@@ -27,50 +27,57 @@ async def main():
         # 1 Mise en place vor Schritt 1
         await show(page, f"() => {{ localStorage.removeItem('savora-cook-progress'); state.activeRecipeId = '{RID}'; state.view = 'detail'; render(); }}", '.detail-main')
         await page.click('[data-action="start-cook"]')
-        await page.wait_for_selector('.cook-mise')
+        await page.wait_for_selector('.cv3--mise')
         n_ing = await ev(f"realIngredients(state.recipes.find(r => r.id === '{RID}')).length")
-        tiles = await ev("document.querySelectorAll('.cook-mise-tile').length")
-        check('Mise en place: eine Kachel je Zutat', tiles == n_ing and tiles > 0, f'{tiles}/{n_ing}')
-        th = await ev("Math.min(...Array.from(document.querySelectorAll('.cook-mise-tile')).map(t => t.getBoundingClientRect().height))")
-        check('Mise en place: Kacheln gross (mind. 80 px)', th >= 80, str(th))
-        await page.click('.cook-mise-tile')
-        mise = await ev(f"() => ({{ on: document.querySelector('.cook-mise-tile').getAttribute('aria-checked'), cnt: document.getElementById('cookMiseCount').textContent, used: checkedSetFor('{RID}').size }})")
+        tiles = await ev("document.querySelectorAll('.cv3--mise .cv3-ing-btn').length")
+        check('Mise en place: eine Zeile je Zutat', tiles == n_ing and tiles > 0, f'{tiles}/{n_ing}')
+        th = await ev("Math.min(...Array.from(document.querySelectorAll('.cv3--mise .cv3-ing-btn')).map(t => t.getBoundingClientRect().height))")
+        check('Mise en place: Zutatenzeilen gross genug (mind. 52 px)', th >= 52, str(th))
+        await page.click('.cv3--mise .cv3-ing-btn')
+        mise = await ev(f"() => ({{ on: document.querySelector('.cv3--mise .cv3-ing-btn').getAttribute('aria-checked'), cnt: document.getElementById('cookMiseCount').textContent, used: checkedSetFor('{RID}').size }})")
         check('Mise en place: Abhaken zählt mit, Schritt-Haken bleiben unberührt', mise['on'] == 'true' and mise['cnt'].startswith('1 von') and mise['used'] == 0, str(mise))
-        await page.click('.cookmode-nav .primary')   # «Los geht's»
-        await page.wait_for_selector('.cook-step-card')
-        head = await ev("() => ({ sr: document.querySelector('.cookmode-progress').textContent, big: document.querySelector('.cook-stepcount [aria-hidden]').textContent, font: getComputedStyle(document.querySelector('.cook-stepcount b')).fontFamily, bar: document.querySelector('.cook-v2 .cook-progress').getBoundingClientRect().height })")
-        check('Kopf: «1/3» gross in Lilita, Text für Screenreader bleibt', head['sr'] == 'Schritt 1 von 3' and head['big'] == '1/3' and 'Lilita' in head['font'], str(head))
-        check('Fortschrittsbalken 6 bis 8 px', 6 <= head['bar'] <= 8, str(head['bar']))
+        await page.click('.cv3--mise .cv3-nav .cv3-btn--primary')   # «Los geht's»
+        await page.wait_for_selector('.cv3-card:not(.cv3-mise)')
+        head = await ev("() => ({ sr: document.querySelector('.cookmode-progress').textContent, big: document.querySelector('.cv3-count [aria-hidden]').textContent, font: getComputedStyle(document.querySelector('.cv3-count')).fontFamily, bar: document.querySelector('.cookmode-overlay.cv3 .cv3-bar').getBoundingClientRect().height })")
+        check('Kopf: «1 von 3» in App-Schrift (nicht Lilita), Text für Screenreader bleibt', head['sr'].startswith('Schritt 1 von 3') and head['big'] == '1 von 3' and 'Lilita' not in head['font'], str(head))
+        check('Fortschrittsbalken 4 bis 8 px', 4 <= head['bar'] <= 8, str(head['bar']))
         skip = await ev("() => { state.view = 'detail'; render(); return 1; }")
-        await page.click('[data-action="start-cook"]'); await page.wait_for_selector('.cook-v2')
-        check('Mit gespeichertem Fortschritt keine Vorbereitung', await ev("!document.querySelector('.cook-mise')"))
+        await page.click('[data-action="start-cook"]'); await page.wait_for_selector('.cookmode-overlay.cv3')
+        check('Mit gespeichertem Fortschritt keine Vorbereitung', await ev("!document.querySelector('.cv3--mise')"))
 
-        # 2 Akzent Tomatenrot, Vorlesen mit Beschriftung
-        acc = await ev("getComputedStyle(document.querySelector('.cookmode-nav .primary')).backgroundColor")
-        check('Akzent im Kochmodus Tomatenrot', acc == 'rgb(255, 107, 74)', acc)
-        rd = await ev("() => { const b = document.querySelector('[data-action=\"toggle-voice\"]'); return { t: b.textContent.trim(), p: b.getAttribute('aria-pressed'), h: b.getBoundingClientRect().height }; }")
-        check('Vorlesen: Lautsprecher mit Kurzbeschriftung, Zustand per aria-pressed', rd['t'] == 'Vorlesen' and rd['p'] == 'false' and rd['h'] >= 44, str(rd))
+        # 2 Akzent aus der App, kein Vorlesen mehr
+        acc = await ev("() => { const p = document.createElement('i'); p.style.color = 'var(--accent)'; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return [getComputedStyle(document.querySelector('.cv3-nav .cv3-btn--primary')).backgroundColor, c]; }")
+        check('Akzent im Kochmodus = App-Akzent (Savora-Token)', acc[0] == acc[1], str(acc))
+        rd = await ev("() => ({ btn: !!document.querySelector('[data-action=\"toggle-voice\"]'), txt: /Vorlesen/.test(document.body.innerText), st: state.voiceEnabled === true })")
+        check('Vorlesen bewusst entfernt: kein Knopf, kein Text, kein Zustand', not rd['btn'] and not rd['txt'] and not rd['st'], str(rd))
 
-        # 3 Timer: Chip >= 48 px Trefferfläche, grosser Knopf unter dem Schritt
-        await page.click('[data-action="cook-next"]'); await page.wait_for_selector('.cook-timer-start')
-        chip = await ev("() => { const c = document.querySelector('.timer-chip'); const s = getComputedStyle(c, '::before'); const h = c.getBoundingClientRect().height; return { h, hit: h - parseFloat(s.top) - parseFloat(s.bottom) }; }")
-        check('Timer-Chip: sichtbar mind. 40 px, Trefferfläche mind. 48 px', chip['h'] >= 39.5 and chip['hit'] >= 48, str(chip))
-        big = await ev("() => { const b = document.querySelector('.cook-timer-start'); return { t: b.textContent.trim(), h: b.getBoundingClientRect().height }; }")
-        check('Grosser Knopf «Timer 10 Min. starten» mind. 48 px', big['t'] == 'Timer 10 Min. starten' and big['h'] >= 48, str(big))
-        await page.click('.cook-timer-start')
-        await page.wait_for_function(f"() => state.timers['{TID}'] && state.timers['{TID}'].running && document.querySelector('.cook-timer-start').dataset.state === 'running'")
-        run = await ev("() => ({ t: document.querySelector('.cook-timer-start').textContent.replace(/\\s+/g, ' ').trim(), chip: document.querySelector('.timer-chip').classList.contains('running') })")
-        check('Knopf startet denselben Timer wie der Chip', run['t'].startswith('Läuft') and run['chip'], str(run))
+        # 3 Timer: eigene Timerzeile in der Karte, grosse Tippfläche, kein Chip im Text
+        await page.click('[data-action="cook-next"]'); await page.wait_for_selector('.cv3-timer')
+        chip = await ev("() => ({ chips: document.querySelectorAll('.timer-chip').length, txt: document.querySelector('.cv3-text').querySelectorAll('button').length })")
+        check('Kein Timer-Chip im Schritttext (Timer in eigener Zeile)', chip['chips'] == 0 and chip['txt'] == 0, str(chip))
+        big = await ev("() => { const b = document.querySelector('.cv3-timer [data-action=\"toggle-timer\"]'); const row = document.querySelector('.cv3-timer'); return { t: row.textContent.replace(/\\s+/g, ' ').trim(), h: b.getBoundingClientRect().height, st: row.dataset.state }; }")
+        check('Timerzeile «10 Minuten» mit Knopf «Starten», mind. 44 px', '10 Minuten' in big['t'] and 'Starten' in big['t'] and big['h'] >= 44 and big['st'] == 'idle', str(big))
+        await page.click('.cv3-timer [data-action="toggle-timer"]')
+        await page.wait_for_function(f"() => state.timers['{TID}'] && state.timers['{TID}'].running && document.querySelector('.cv3-timer').dataset.state === 'running'")
+        run = await ev("() => ({ t: document.querySelector('.cv3-timer').textContent.replace(/\\s+/g, ' ').trim(), left: !!document.querySelector('.cv3-timer [data-timer-label]') })")
+        check('Timer läuft: Restzeit und «Pause» in der Zeile', 'Pause' in run['t'] and run['left'], str(run))
+        await page.click('[data-action="cook-timer-pause"]')
+        await page.wait_for_function("() => document.querySelector('.cv3-timer').dataset.state === 'paused'")
+        await page.click('[data-action="cook-timer-resume"]')
+        await page.wait_for_function(f"() => document.querySelector('.cv3-timer').dataset.state === 'running' && state.timers['{TID}'].running")
+        check('Pause und Weiter wechseln den Zustand', True)
 
-        # 4 Zutaten-Pillen: Menge fett und groesser
-        ing = await ev("() => { const a = document.querySelector('.cook-ing-amt'), n = document.querySelector('.cook-ing-name'); return a && n ? { aw: +getComputedStyle(a).fontWeight, as: parseFloat(getComputedStyle(a).fontSize), ns: parseFloat(getComputedStyle(n).fontSize) } : null; }")
-        check('Zutaten-Pille: Menge fett und grösser als der Name', ing and ing['aw'] >= 700 and ing['as'] > ing['ns'], str(ing))
+        # 4 Zutatenzeilen: Menge fett, Menge nicht im Schritttext
+        ing = await ev("() => { const a = document.querySelector('.cv3-ing-amt'), n = document.querySelector('.cv3-ing-name'); return a && n ? { aw: +getComputedStyle(a).fontWeight, as: parseFloat(getComputedStyle(a).fontSize), ns: parseFloat(getComputedStyle(n).fontSize), at: a.textContent.trim() } : null; }")
+        check('Zutatenzeile: Menge fett (mind. 700) und gut lesbar (mind. 14 px)', ing and ing['aw'] >= 700 and ing['as'] >= 14 and ing['at'], str(ing))
+        same = await ev(f"() => {{ const st = cookSteps(state.recipes.find(r => r.id === '{RID}'))[1].text.trim(); return Array.from(document.querySelectorAll('.cv3-text p')).map(p => p.textContent).join('\\n') === st; }}")
+        check('Schritttext unverändert (keine eingefügten Mengen)', same)
 
-        # 5 Timer-Leiste verdeckt keine Zutat: bis ganz unten scrollen
-        cov = await ev("""() => { const body = document.querySelector('.cookmode-body'); body.scrollTop = body.scrollHeight; const bar = document.getElementById('cookTimerBar');
-          const items = Array.from(body.querySelectorAll('.cook-ing, .cook-ings-btn')); const last = items[items.length - 1];
-          return { hidden: bar.hidden, lastBottom: last.getBoundingClientRect().bottom, barTop: bar.getBoundingClientRect().top, bodyBottom: body.getBoundingClientRect().bottom }; }""")
-        check('Timer-Leiste sichtbar und verdeckt nichts (letztes Element endet über Leiste)', not cov['hidden'] and cov['lastBottom'] <= cov['barTop'] - 8 and cov['lastBottom'] <= cov['bodyBottom'] - 8, str(cov))
+        # 5 Feste Navigation verdeckt nichts: bis ganz unten scrollen; Leiste zeigt nur Timer anderer Schritte
+        cov = await ev("""() => { const body = document.querySelector('.cookmode-body'); body.scrollTop = body.scrollHeight; const bar = document.getElementById('cookTimerBar'); const foot = document.querySelector('.cv3-foot');
+          const items = Array.from(body.querySelectorAll('.cv3-ing-btn, .cv3-allings, .cv3-next')); const last = items[items.length - 1];
+          return { hidden: bar.hidden, lastBottom: last.getBoundingClientRect().bottom, footTop: foot.getBoundingClientRect().top, bodyBottom: body.getBoundingClientRect().bottom }; }""")
+        check('Timerleiste leer (Timer im eigenen Schritt) und feste Navigation verdeckt nichts', cov['hidden'] and cov['lastBottom'] <= cov['footTop'] - 4 and cov['lastBottom'] <= cov['bodyBottom'] - 4, str(cov))
         await ev("document.querySelector('.cookmode-body').scrollTop = 0")
 
         # 6 Timer-Ende: Tomatenleiste, Ton wiederholt bis «Fertig», hoechstens 2 Minuten
@@ -87,30 +94,34 @@ async def main():
         check('Nach 2 Minuten kein Ton mehr, Leiste bleibt bis zur Bestätigung', await ev("window.__beeps") == b1 and await ev("!!document.getElementById('cookAlarm')"))
         await page.click('.cook-alarm-ok')
         check('«Fertig» beendet Ton und Leiste', await ev("!document.getElementById('cookAlarm') && _cookAlarm === null"))
+        done = await ev("() => { const r = document.querySelector('.cv3-timer'); return { st: r.dataset.state, t: r.textContent.replace(/\\s+/g, ' ').trim() }; }")
+        check('Timerzeile zeigt «Zeit abgelaufen» mit OK', done['st'] == 'done' and 'Zeit abgelaufen' in done['t'] and 'OK' in done['t'], str(done))
+        await page.click('[data-action="cook-timer-ack"]')
+        check('OK beendet den abgelaufenen Timer (Zeile wieder bereit)', await ev("document.querySelector('.cv3-timer').dataset.state") == 'idle')
 
-        # 7 Freihaendig: rechte Haelfte weiter, linke zurueck, Knoepfe loesen nichts aus
+        # 7 Freihändig: Tippzonen sind bewusst entfernt; Tippen auf Karte oder Zutat wechselt den Schritt nicht
         async def tap(side):
-            box = await ev("() => { const r = document.querySelector('.cook-step-card').getBoundingClientRect(); return [r.left, r.right, r.top]; }")
+            box = await ev("() => { const r = document.querySelector('.cv3-card').getBoundingClientRect(); return [r.left, r.right, r.top]; }")
             x = box[1] - 12 if side == 'r' else box[0] + 12
-            await page.mouse.click(x, box[2] + 4); await page.wait_for_timeout(150)
+            await page.mouse.click(x, box[2] + 4); await page.wait_for_timeout(250)
         s0 = await ev("state.cookStepIndex"); await tap('r'); s1 = await ev("state.cookStepIndex"); await tap('l'); s2 = await ev("state.cookStepIndex")
-        check('Antippen rechts = weiter, links = zurück', (s0, s1, s2) == (1, 2, 1), str((s0, s1, s2)))
-        await page.click('.cook-ing'); check('Tippen auf eine Zutat wechselt keinen Schritt', await ev("state.cookStepIndex") == 1)
+        check('Antippen der Karte rechts/links wechselt den Schritt nicht', (s0, s1, s2) == (1, 1, 1), str((s0, s1, s2)))
+        await page.click('.cv3-ing-btn'); check('Tippen auf eine Zutat wechselt keinen Schritt', await ev("state.cookStepIndex") == 1)
         await ev("cookVoiceHandle('weiter')"); v1 = await ev("state.cookStepIndex")
         await ev("cookVoiceHandle('zurück')"); v2 = await ev("state.cookStepIndex")
         await ev("cookVoiceHandle('wir rühren jetzt weiter und dann')"); v3 = await ev("state.cookStepIndex")
         check('Sprachbefehle «weiter»/«zurück», ganze Sätze werden ignoriert', (v1, v2, v3) == (2, 1, 1), str((v1, v2, v3)))
-        await ev("() => { window.webkitSpeechRecognition = function () { this.start = () => { window.__recStarted = true; }; this.abort = () => {}; }; state.cookAllSteps = true; render(); }")
+        await ev("() => { window.webkitSpeechRecognition = function () { this.start = () => { window.__recStarted = true; }; this.abort = () => {}; }; render(); }")
+        await page.click('[data-action="cook-sheet"][data-sheet="menu"]'); await page.wait_for_selector('[data-action="cook-voice-control"]')
         await page.click('[data-action="cook-voice-control"]')
-        check('Sprachsteuerung zuschaltbar (nur wenn verfügbar)', await ev("state.cookVoiceControl === true && window.__recStarted === true && document.querySelector('[data-action=\"cook-voice-control\"]').getAttribute('aria-pressed') === 'true'"))
-        await page.click('[data-action="cook-voice-control"]')
-        await ev("() => { state.cookAllSteps = false; render(); }")
+        check('Sprachsteuerung im Optionen-Fenster zuschaltbar (nur wenn verfügbar)', await ev("state.cookVoiceControl === true && window.__recStarted === true"))
+        await ev("() => { state.cookVoiceControl = false; cookVoiceStop(); state.modal = null; render(); }")
 
         # 8 Schlussbild und Kochverlauf
         await ev("() => { state.cookStepIndex = 2; render(); }")
-        await page.click('[data-action="cook-finish"]'); await page.wait_for_selector('.cook-finish-v2')
-        fin = await ev("() => { const h = document.querySelector('.cook-finish-v2 h2'); return { t: h.textContent, f: getComputedStyle(h).fontFamily }; }")
-        check('Schlussbild «Guten Appetit.» in Lilita', fin['t'] == 'Guten Appetit.' and 'Lilita' in fin['f'], str(fin))
+        await page.click('[data-action="cook-finish"]'); await page.wait_for_selector('.cv3--finish')
+        fin = await ev("() => { const h = document.querySelector('.cv3--finish h2'); return { t: h.textContent, f: getComputedStyle(h).fontFamily }; }")
+        check('Schlussbild «Guten Appetit.» (App-Schrift)', fin['t'] == 'Guten Appetit.' and 'Lilita' not in fin['f'], str(fin))
         before = await ev(f"(state.recipes.find(r => r.id === '{RID}').cookLog || []).length")
         await page.click('[data-action="cook-complete"]'); await page.wait_for_selector('.detail-main')
         rec = await ev(f"dbGetAll().then(l => l.find(r => r.id === '{RID}'))")
