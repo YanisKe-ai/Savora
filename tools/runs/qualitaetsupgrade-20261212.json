@@ -10,7 +10,8 @@
   "5cd6a47c501eeff61328b2538f44d14134a8544d",
   "6fa3122f6c3eb9632a5e14f117174056468b6adf",
   "42d0f796185ae7b361bac51bf2364053c703d96c",
-  "900469d58f7c855b089d6eed89e2318c5ad1e595"
+  "900469d58f7c855b089d6eed89e2318c5ad1e595",
+  "c7753d75d46d779f6d27a0aca86c336f2190740c"
  ],
  "dateien": [
   "CHANGELOG.md",
@@ -34,6 +35,7 @@
   "sw.js",
   "tests/ci_shards.py",
   "tests/run_all.py",
+  "tests/test_paket35.py",
   "tests/test_paket37_books.py",
   "tests/test_paket37_plan.py",
   "tests/test_q_einkauf.py",
