@@ -13,6 +13,7 @@ function startTimer(id, totalSeconds) {
   const existing = state.timers[id];
   if (existing && existing.intervalId) clearInterval(existing.intervalId);
   const remainingSeconds = existing ? existing.remaining : totalSeconds;
+  const keep = existing ? { meta: existing.meta, name: existing.name, base: existing.base } : {};   // v0.97: Name, Ausgangsdauer und Rezeptbezug bleiben
   const t = {
     remaining: remainingSeconds,
     total: totalSeconds,
@@ -20,7 +21,9 @@ function startTimer(id, totalSeconds) {
     running: true,
     done: false,
     intervalId: null,
-    meta: timerMetaFor(id),   // v95: Rezept, Schritt und Name fuer die Timer-Pille ausserhalb des Kochmodus
+    meta: keep.meta || timerMetaFor(id),   // v95: Rezept, Schritt und Name fuer die Timer-Pille ausserhalb des Kochmodus
+    name: keep.name,
+    base: keep.base || totalSeconds,   // v0.97: Ausgangsdauer für «Zurücksetzen»
   };
   state.timers[id] = t;
   t.intervalId = setInterval(() => tickTimer(id), 1000);
@@ -248,7 +251,7 @@ function cookSteps(r) {
         if (t2) { section = t2.title; shownText = t2.text; }
       }
     }
-    out.push(Object.assign({}, e.step, { text: shownText, _section: section, _sourceIndex: e.sourceIndex }));
+    out.push(Object.assign({}, e.step, { text: shownText, _fullText: e.step.text, _section: section, _sourceIndex: e.sourceIndex }));   // _fullText: Zuordnung und Timer immer am ganzen Originaltext
     section = '';
   });
   return out;
@@ -273,6 +276,7 @@ function cookGoPrev() {
 function bindCookSwipe() {
   // Wischen folgt dem Finger 1:1 und rollt mit Schwung aus (siehe motion.js)
   if (typeof bindCookSwipeMotion === 'function') bindCookSwipeMotion();
+  if (typeof cookObserveTimers === 'function') requestAnimationFrame(() => { cookObserveTimers(); refreshCookTimerBar(); });   // v0.97: Leiste zeigt, was in der Karte nicht sichtbar ist
   // v0.96: keine unsichtbaren Tippzonen mehr (linke/rechte Hälfte); weiter und zurück nur über sichtbare Knöpfe und Wischen
 }
 
@@ -369,15 +373,6 @@ function cookTimerEntries(r) {
     return { id, step: isNaN(step) ? 0 : step, t: state.timers[id] };
   }).sort((a, b) => a.step - b.step);
 }
-function cookTimerBarHtml(r) {
-  const items = cookTimerEntries(r);
-  if (!items.length) return '';
-  return items.map(({ id, step, t }) => `<div class="cook-timer-item ${t.done ? 'is-done' : ''}" data-timer-bar="${escapeHtml(id)}">
-      <button type="button" class="cook-timer-go" data-action="cook-goto-timer" data-idx="${step}" aria-label="Zu Schritt ${step + 1} springen">
-        <span class="cook-timer-step">Schritt ${step + 1}</span><b data-timer-label="${escapeHtml(id)}">${fmtClock(t.remaining)}</b></button>
-      <button type="button" class="cook-timer-plus" data-action="timer-plus" data-timer="${escapeHtml(id)}" aria-label="Eine Minute dazugeben">+1 Min.</button>
-    </div>`).join('');
-}
 function refreshCookTimerBar() {
   if (typeof timerDockUpdate === 'function') timerDockUpdate();   // v95: Pille ausserhalb des Kochmodus
   const box = document.getElementById('cookTimerBar');
@@ -385,7 +380,7 @@ function refreshCookTimerBar() {
   const r = state.recipes.find(x => x.id === state.activeRecipeId);
   if (!r) return;
   // v0.96: Rezeptkarte zeigt hier nur Timer anderer Schritte (der aktuelle steht in der Karte)
-  box.innerHTML = typeof cookOtherTimersHtml === 'function' ? cookOtherTimersHtml(r, Math.min(state.cookStepIndex || 0, Math.max(cookSteps(r).length - 1, 0))) : cookTimerBarHtml(r);
+  box.innerHTML = cookTimerBarHtml(r, Math.min(state.cookStepIndex || 0, Math.max(cookSteps(r).length - 1, 0)));   // v0.97: Timer aller Rezepte, die gerade nicht sichtbar sind
   box.hidden = !box.innerHTML.trim();
   box.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', onAction));
 }
