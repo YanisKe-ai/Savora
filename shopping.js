@@ -13,9 +13,9 @@ function ingredientNamesMatch(nameA, nameB) {
   return isSimpleGermanPluralPair(a, b);
 }
 
-/* Gemeinsame Namensgleichheit fuer Rezept-, Plan- und manuelle Eintraege. Hier spaeter die konservative Identitaet
-   aus ingredient-identity.js einhaengen (ingRelation(a, b) === 'gleich'); bis dahin gilt der einfache Singular/Plural-Abgleich. */
-function shoppingSameIngredient(nameA, nameB) { return ingredientNamesMatch(nameA, nameB); }
+/* Gemeinsame Namensgleichheit fuer Rezept-, Plan- und manuelle Eintraege. Zusaetzlich zum einfachen Singular/Plural-Abgleich
+   gilt die konservative Identitaet aus ingredient-identity.js (ingNamesSame: nur «gleich»). */
+function shoppingSameIngredient(nameA, nameB) { return ingredientNamesMatch(nameA, nameB) || (typeof ingNamesSame === 'function' && ingNamesSame(nameA, nameB)); }
 
 /* Gemeinsamer Kern: nimmt eine Menge (exakt oder Bereich) in die Einkaufsliste auf. Bereiche werden mit
    beiden Grenzen gefuehrt und beim Zusammenfuehren Grenze fuer Grenze addiert.

@@ -206,6 +206,11 @@ async def main():
         sp = await rows('Spaghetti'); new = [x for x in sp if not x['checked']]
         check('A14 spaetere gleiche Zutat uebernimmt die Abteilung (aus Rezept)', len(new) == 1 and new[0]['section'] == 'Sonstiges', str(sp))
 
+        # ---- Identitaet (ingredient-identity.js) ----
+        await reset(); await manual('2 Knoblauch'); await manual('3 Knoblauchzehen'); await manual('100 ml Rahm'); await manual('100 ml Vollrahm')
+        kn = await rows('Knoblauch'); check('Knoblauch + Knoblauchzehen: eine Zeile 5', len(kn) == 1 and kn[0]['amount'] == 5, str(kn))
+        check('Rahm und Vollrahm bleiben getrennt', len(await rows('Rahm')) == 1 and len(await rows('Vollrahm')) == 1)
+
         # ---- Wischen und Anzeige ----
         await reset(); await take_recipe('q_pasta'); await manual('125 g Spaghetti')
         await ev("() => { state.view = 'shopping'; render(); }"); await page.wait_for_timeout(300)
