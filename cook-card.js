@@ -117,6 +117,7 @@ function cookRefreshTimerRows(id) {
 function cookTimerPause(id) {
   const t = state.timers[id];
   if (!t || !t.running) return;
+  if (t.endTime <= Date.now()) { tickTimer(id); return; }   // eigentlich schon abgelaufen (gedrosselter Hintergrund): Ablauf statt Pause
   t.remaining = Math.max(0, Math.round((t.endTime - Date.now()) / 1000));
   t.running = false;
   if (t.intervalId) clearInterval(t.intervalId);
@@ -143,7 +144,8 @@ function cookOtherTimersHtml(r, idx) {
         ${st === 'done' ? '<span class="cv3-timer-done">Zeit abgelaufen</span>' : `<b class="cv3-timer-left" data-timer-label="${escapeAttr(id)}">${fmtClock(t.remaining)}</b>`}
         <span class="cv3-chev" aria-hidden="true">${ICONS.chevronRight}</span></button>`;
   }
-  const next = items.slice().sort((a, b) => (a.t.done ? -1 : a.t.remaining) - (b.t.done ? -1 : b.t.remaining))[0];
+  const rank = e => e.t.done ? 0 : e.t.running ? 1 : 2;   // abgelaufen, dann laufend, dann pausiert
+  const next = items.slice().sort((a, b) => rank(a) - rank(b) || a.t.remaining - b.t.remaining)[0];
   return `<button type="button" class="cv3-otimer" data-action="cook-sheet" data-sheet="timers" aria-haspopup="dialog" aria-label="${escapeAttr(`${items.length} weitere Timer anzeigen`)}">
       <span class="cv3-timer-icon" aria-hidden="true">${ICONS.clock}</span><span class="cv3-otimer-name">Timer (${items.length})</span>
       ${next.t.done ? '<span class="cv3-timer-done">Zeit abgelaufen</span>' : `<b class="cv3-timer-left" data-timer-label="${escapeAttr(next.id)}">${fmtClock(next.t.remaining)}</b>`}

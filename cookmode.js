@@ -169,6 +169,11 @@ function cookAlarmRender() {
       const ids = _cookAlarm ? Array.from(_cookAlarm.ids) : [];
       cookAlarmStop();
       if (b.dataset.cookAlarm === 'plus') ids.forEach(id => { if (state.timers[id]) timerPlusMinute(id); });
+      else {   // v0.96: «Fertig» beendet die abgelaufenen Timer ganz (Zeile in der Karte wieder «Starten»), keine zweite Bestätigung
+        ids.forEach(id => { const t = state.timers[id]; if (t && t.done) { delete state.timers[id]; if (typeof cookRefreshTimerRows === 'function') cookRefreshTimerRows(id); } });
+        refreshCookTimerBar();
+        setTimeout(saveCookProgress, 0);
+      }
     });
     document.body.appendChild(el);
   }
@@ -253,13 +258,14 @@ function currentCookRecipe() { return state.recipes.find(x => x.id === state.act
 
 function cookGoNext() {
   const r = currentCookRecipe();
-  if (!r) return;
+  if (!r || state.cookFinished) return;   // v0.96: auf dem Abschlussbild wechselt kein Wisch den Schritt
   if (state.cookMise && !state.cookStepIndex) { cookMiseDone(); return; }   // v89: aus der Vorbereitung geht «weiter» zu Schritt 1
   const steps = cookSteps(r);
   if (state.cookStepIndex < steps.length - 1) { state.cookStepIndex++; if (typeof saveCookProgress === 'function') saveCookProgress(); render(); }
 }
 
 function cookGoPrev() {
+  if (state.cookFinished) return;
   if (state.cookMise && !state.cookStepIndex) return;
   if (state.cookStepIndex > 0) { state.cookStepIndex--; if (typeof saveCookProgress === 'function') saveCookProgress(); render(); }
 }
@@ -307,7 +313,7 @@ function cookVoiceHandle(raw) {
   if (/\b(zurück|zurueck|zurick)\b/.test(t)) { SavoraNative.haptic('light'); cookGoPrev(); return; }
   if (/\b(fertig|stopp|stop)\b/.test(t) && _cookAlarm) { cookAlarmStop(); return; }
   if (/\b(timer|wecker)\b/.test(t)) {
-    const b = Array.from(document.querySelectorAll('.cook-timer-start')).find(x => x.dataset.state === 'idle');
+    const b = document.querySelector('.cv3-timer[data-state="idle"] [data-action="toggle-timer"]');   // v0.96: Timerzeile der Rezeptkarte
     if (b) b.click();
   }
 }
