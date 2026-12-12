@@ -396,7 +396,8 @@ function refreshCookTimerBar() {
   if (!box) return;
   const r = state.recipes.find(x => x.id === state.activeRecipeId);
   if (!r) return;
-  box.innerHTML = cookTimerBarHtml(r);
+  // v0.96: Rezeptkarte zeigt hier nur Timer anderer Schritte (der aktuelle steht in der Karte)
+  box.innerHTML = typeof cookOtherTimersHtml === 'function' ? cookOtherTimersHtml(r, Math.min(state.cookStepIndex || 0, Math.max(cookSteps(r).length - 1, 0))) : cookTimerBarHtml(r);
   box.hidden = !box.innerHTML.trim();
   box.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', onAction));
 }
