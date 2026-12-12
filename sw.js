@@ -16,7 +16,7 @@
    - Kontrollierter Update-Flow: kein automatisches skipWaiting. Ein neuer Worker wartet, bis
      die Seite per postMessage({type:'SKIP_WAITING'}) explizit zustimmt.
 */
-const SW_VERSION = 'v140-kochkorrektur';
+const SW_VERSION = 'v141-qualitaet';
 const CACHE_SHELL = 'savora-shell-' + SW_VERSION;
 const CACHE_RUNTIME = 'savora-runtime-' + SW_VERSION;
 const CACHE_DATA = 'savora-data-' + SW_VERSION;
@@ -108,6 +108,7 @@ const SHELL_ASSETS = [
   './nutrition-calculator.js',
   './images.js',
   './quantity.js',
+  './ingredient-identity.js',
   './cover.js',
   './cover-editor.js',
   './motion-cover.js',

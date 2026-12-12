@@ -1107,6 +1107,7 @@ function detailView() {
     ${state.modal && state.modal.type === 'delete' ? deleteModal(r) : ''}
     ${state.modal && state.modal.type === 'detail-menu' ? detailMenuModal(r) : ''}
     ${state.modal && state.modal.type === 'share-menu' ? shareMenuModal(r) : ''}
+    ${state.modal && state.modal.type === 'recipe-text' ? recipeTextModal(state.modal) : ''}
     ${state.modal && state.modal.type === 'note' ? noteModal(r) : ''}
     ${rcolModalHtml()}
     ${linkModalsHtml(r)}
@@ -1140,10 +1141,35 @@ function recipePublishedPub(r) {
 function shareMenuItemsHtml(r, inMenu) {
   const item = (action, icon, label, hint) => `<button type="button" class="menu-item ${hint ? 'menu-item--hint' : ''}" data-action="${action}" data-id="${escapeAttr(r.id)}">${icon}<span class="menu-item-text"><span>${label}</span>${hint ? `<span class="menu-item-hint">${hint}</span>` : ''}</span></button>`;
   const pub = recipePublishedPub(r);
-  return item('share-open-send', ICONS.user || ICONS.share, 'An Freunde senden', 'Privat, nur an Freunde in Savora')
+  // Q B13: Rezepttext teilen oder kopieren, ohne Veröffentlichung (eigene Nutzeraktion, nichts wird hochgeladen)
+  return item('share-recipe-text', ICONS.copy || ICONS.share, 'Rezepttext teilen', 'Als Text kopieren oder an eine App senden, ohne Veröffentlichung')
+    + item('share-open-send', ICONS.user || ICONS.share, 'An Freunde senden', 'Privat, nur an Freunde in Savora')
     + (pub ? item('share-public-link', ICONS.link, 'Öffentlichen Link teilen', 'Link zur Veröffentlichung in der Rezeptbibliothek') : '')
     + (typeof libPublishMenuItemHtml === 'function' && !r.publicOrigin ? libPublishMenuItemHtml(r) : '')
     + (inMenu ? '' : item('share-recipe', ICONS.pdf, 'Als PDF exportieren'));   // im Menü steht «Als PDF exportieren» schon oben
+}
+// Q B13: Titel, Portionen, Zutaten (mit Gruppen), Schritte, Notiz und Quelle als lesbarer Text (Mengen wie in der Rezeptansicht)
+function recipePlainText(r) {
+  const lines = [r.title || 'Rezept'];
+  const serv = currentServings(r), factor = servingsFactor(r, serv);
+  if (r.servings) lines.push(typeof yieldText === 'function' ? yieldText(r, serv) : `Für ${serv} Portionen`);
+  const groups = getIngredientGroups(r).filter(g => g.ingredients.some(i => String(i.name || '').trim()));
+  if (groups.length) {
+    lines.push('', 'Zutaten');
+    groups.forEach(g => {
+      if (g.title && groups.length > 1) lines.push(g.title + ':');
+      g.ingredients.filter(i => String(i.name || '').trim()).forEach(i => { const a = scaledAmountLine(i, factor); lines.push('- ' + (a ? a + ' ' : '') + i.name); });
+    });
+  }
+  const steps = (r.steps || []).map(s => String(s && s.text || '').trim()).filter(Boolean);
+  if (steps.length) { lines.push('', 'Zubereitung'); steps.forEach((t, n) => lines.push(`${n + 1}. ${t}`)); }
+  if (r.notes && String(r.notes).trim()) lines.push('', 'Notiz', String(r.notes).trim());
+  if (r.source && String(r.source).trim()) lines.push('', 'Quelle: ' + String(r.source).trim());
+  return lines.join('\n');
+}
+function recipeTextModal(m) {
+  const r = state.recipes.find(x => x.id === m.recipeId);
+  return sheet('recipeTextTitle', 'Rezepttext', `<p class="hint-line">Text markieren und kopieren.</p><textarea class="recipe-text-copy" rows="12" readonly aria-label="Rezepttext">${escapeHtml(m.text || (r ? recipePlainText(r) : ''))}</textarea>`);
 }
 function shareMenuModal(r) {
   return sheet('share-menu-title', 'Teilen', `<div class="menu-list share-menu">${shareMenuItemsHtml(r)}</div>`);
@@ -1507,7 +1533,7 @@ function shopSelectModal() {
   const byRecipe = {};
   m.items.forEach(it => { (byRecipe[it.recipeId] = byRecipe[it.recipeId] || []).push(it); });
   const multi = Object.keys(byRecipe).length > 1;
-  const dupCount = m.items.filter(it => it.dup).length;
+  const dupCount = m.items.filter(it => it.dup && !it.changed).length;
   return sheet('shop-select-title', 'In den Einkauf übernehmen', `
     ${m.pickBack ? `<button type="button" class="text-btn shop-back-btn" data-action="shop-back-to-pick">${ICONS.chevronLeft}<span>Zurück zur Auswahl</span></button>` : ''}
     <p class="hint-line">Wähle, was du wirklich brauchst. Gleiche Zutaten mit passender Einheit werden zusammengeführt.</p>
@@ -1517,7 +1543,7 @@ function shopSelectModal() {
         ${multi ? `<h4 class="shop-select-recipe">${escapeHtml(list[0].title)}</h4>` : ''}
         ${list.map(it => `<label class="shop-select-row ${it.dup ? 'is-dup' : ''}"><input type="checkbox" data-shop-key="${escapeHtml(it.key)}" ${it.selected ? 'checked' : ''}>
           <span class="ing-amount">${it.amount !== '' ? escapeHtml(shopAmountLine(it)) : escapeHtml(it.unit || '')}</span>
-          <span class="ing-name">${escapeHtml(it.name)}${it.dup ? ' <span class="shop-dup-tag">schon auf der Liste</span>' : ''}</span></label>`).join('')}
+          <span class="ing-name">${escapeHtml(it.name)}${it.changed ? ' <span class="shop-dup-tag">Menge geändert, wird aktualisiert</span>' : (it.dup ? ' <span class="shop-dup-tag">schon auf der Liste</span>' : '')}</span></label>`).join('')}
       `).join('')}
     </div>
     <div class="form-actions"><button class="ghost-btn" data-action="close-modal">Abbrechen</button><button class="primary-btn" data-action="confirm-shop-select">Hinzufügen</button></div>`);
@@ -1631,7 +1657,7 @@ function shopItemModal(i) {
       <div class="field"><label for="shopEditSection">Bereich</label><select id="shopEditSection">${SHOP_SECTIONS.map(s => `<option ${shopSectionFor(i) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     </div>
     <div class="field"><label for="shopEditName">Bezeichnung</label><input type="text" id="shopEditName" value="${escapeHtml(i.name)}"></div>
-    ${canSplit ? `<p class="hint-line">Zusammengeführt aus ${i.sources.length} Einträgen: ${escapeHtml(i.sources.map(s => `${s.amount !== '' ? shopAmountLine(s) : (s.unit || '')} ${s.title ? '(' + s.title + ')' : ''}`.trim()).join(', '))}</p>` : ''}
+    ${canSplit ? `<div class="shop-sources"><p class="hint-line">Zusammengeführt aus ${i.sources.length} Beiträgen:</p><ul class="shop-source-list">${i.sources.map((s, n) => `<li><span>${escapeHtml(`${s.amount !== '' && s.amount != null ? shopAmountLine(s) : (s.unit || 'ohne Menge')} ${s.manual ? '(von Hand)' : (s.title ? '(' + s.title + ')' : '')}`.trim())}</span><button type="button" class="text-btn" data-action="remove-shop-source" data-id="${escapeAttr(i.id)}" data-idx="${n}" aria-label="Beitrag ${escapeHtml(`${s.amount !== '' && s.amount != null ? shopAmountLine(s) : (s.unit || 'ohne Menge')} ${s.manual ? 'von Hand' : (s.title || '')}`.trim())} entfernen">Entfernen</button></li>`).join('')}</ul></div>` : ''}
     <div class="menu-list">
       <button class="menu-item" data-action="toggle-shop-have" data-id="${escapeAttr(i.id)}">${ICONS.box}<span>${i.have ? 'Doch noch einkaufen' : 'Bereits vorhanden'}</span></button>
       ${canSplit ? `<button class="menu-item" data-action="split-shop-item" data-id="${escapeAttr(i.id)}">${ICONS.split}<span>Zusammenführung trennen</span></button>` : ''}

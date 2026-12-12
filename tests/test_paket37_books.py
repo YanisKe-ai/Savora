@@ -111,7 +111,7 @@ async def main():
         await page.click('.cb-step-footer [data-action="cb-step"]'); await page.wait_for_selector('#cbTitle')
         vals = await ev("() => ['cbTitle', 'cbSubtitle', 'cbAuthor'].map(i => document.getElementById(i).value)")
         labels = await ev("() => ['cbTitle', 'cbSubtitle', 'cbAuthor'].map(i => document.querySelector('label[for=' + i + ']').textContent)")
-        check('Drei leere optionale Textfelder mit den geforderten Beschriftungen', vals == ['', '', ''] and labels == ['Kochbuchtitel', 'Untertitel', 'Name'], str((vals, labels)))
+        check('Drei optionale Textfelder mit den geforderten Beschriftungen (Titel: Kochbuchname als Vorschlag, B10; Untertitel und Name leer)', vals == ['Sommerküche Äpfel', '', ''] and labels == ['Kochbuchtitel', 'Untertitel', 'Name'], str((vals, labels)))
         today = await ev("() => [document.getElementById('cbDate').value, coverTodayKey()]")
         check('Neues Projekt: Datum einmalig mit dem heutigen Tag vorbelegt', today[0] == today[1] and bool(today[0]), str(today))
         await ev("() => { state.view = 'cookbooks'; render(); }"); await page.wait_for_selector('.cbk-card')
@@ -229,7 +229,7 @@ async def main():
             check('PDF: Seitenzahlen und Inhaltsverzeichnis mit Rezepttiteln', 'Inhalt' in pdf_text(path, 2, 2) or 'Sonntagsmenü' in pdf_text(path, 2, 2), pdf_text(path, 2, 2).strip()[:100].replace('\n', ' '))
             check('PDF: kein erfundener Standardtitel („Mein Kochbuch“)', 'Mein persönliches Kochbuch' not in alltext and 'Mein Kochbuch' not in alltext)
         # Leere Texte: nur Datum auf der ersten Seite
-        await ev("() => { const c = getCookbookConfig(); c.title = ''; c.subtitle = ''; c.author = ''; saveCookbookConfig(c); }")
+        await ev("() => { const c = getCookbookConfig(); c.title = ''; c.titleCleared = true; c.subtitle = ''; c.author = ''; saveCookbookConfig(c); }")   # B10: bewusst leerer Titel (sonst gilt der Kochbuchname als Vorschlag)
         res2 = await ev("""async () => { const r = await buildCookbookPdf('off'); const u = new Uint8Array(await r.blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }""")
         open(f'{tmp}/empty.pdf', 'wb').write(base64.b64decode(res2))
         t1 = pdf_text(f'{tmp}/empty.pdf', 1, 1).strip()

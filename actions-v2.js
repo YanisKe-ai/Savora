@@ -163,7 +163,18 @@ function shopUndoOpts(snap) {
 // Markiert Auswahlzeilen, die dieselbe Quelle (Rezept bzw. Wochenplan-Eintrag) schon auf der Liste haben: sie sind vorab abgewaehlt.
 function markShoppingDuplicates(items) {
   const keys = shoppingSourceKeys();
-  items.forEach(it => { if (it.ref && keys.has(shoppingSourceKey(it.ref, it.name))) { it.dup = true; it.selected = false; } });
+  const used = new Set();   // gleiche Zutat mehrfach im Rezept: jede Auswahlzeile bekommt ihren eigenen Beitrag
+  items.forEach(it => {
+    if (!(it.ref && keys.has(shoppingSourceKey(it.ref, it.name)))) return;
+    it.dup = true; it.selected = false;
+    // Wochenplan-Eintrag schon uebernommen, aber mit anderer Menge (z.B. Portionen geaendert): vorgewaehlt, aktualisiert den bestehenden Beitrag
+    if (String(it.ref).includes('@')) {
+      const hit = shoppingFindSourceByRef(it.ref, it.name, used);
+      if (hit) used.add(hit.source);
+      const q = shopQty(it);
+      if (hit && qtyIsNumeric(q) && shoppingSourceChanged(hit, q, it.unit)) { it.changed = true; it.update = true; it.selected = true; }
+    }
+  });
   return items.filter(it => it.dup).length;
 }
 /* Abhaken: sofort, ohne Neuaufbau der Liste. Die Zeile bleibt an ihrer Stelle (state.shopStay), bis die Ansicht neu
@@ -762,6 +773,18 @@ async function handleActionV2(action, id, el, e) {
       try { localStorage.setItem('savora-cook-scale', String(state.cookScale)); } catch (err) {}
       render();
       return true;
+    case 'share-recipe-text': {   // Q B13: Rezept als lesbarer Text, natives Teilen mit Kopier-Rückfall, keine Veröffentlichung
+      const r = state.recipes.find(x => x.id === id);
+      if (!r) return true;
+      const text = recipePlainText(r);
+      if (state.modal) closeModal();
+      try {
+        if (navigator.share && !(window.matchMedia && matchMedia('(pointer: fine)').matches)) { await navigator.share({ title: r.title || 'Rezept', text }); return true; }
+      } catch (err) { if (err && err.name === 'AbortError') return true; }   // abgebrochen: nichts tun
+      try { await navigator.clipboard.writeText(text); showToast('Rezepttext kopiert'); }
+      catch (err) { openModal({ type: 'recipe-text', recipeId: id, text }); }   // ohne Zwischenablage: Text zum Markieren zeigen
+      return true;
+    }
     case 'cook-timer-pause':
       cookTimerPause(el.dataset.timerId);
       return true;
@@ -1003,11 +1026,12 @@ async function handleActionV2(action, id, el, e) {
         return true;
       }
       const snap = shoppingSnapshot();
-      const { added, merged } = await addSelectionToShopping(selection);
+      const { added, merged, updated } = await addSelectionToShopping(selection);
       state.shopping.sort((a, b) => a.name.localeCompare(b.name, 'de'));
       closeModal();
       const n = added + merged;
-      showToast(`${n} Zutat${n === 1 ? '' : 'en'} hinzugefügt${merged ? ` (${merged} zusammengeführt)` : ''}`, 'success', false, shopUndoOpts(snap));
+      const upd = updated ? `${updated} Zutat${updated === 1 ? '' : 'en'} aktualisiert` : '';
+      showToast(n ? `${n} Zutat${n === 1 ? '' : 'en'} hinzugefügt${merged ? ` (${merged} zusammengeführt)` : ''}${upd ? `, ${upd}` : ''}` : upd, 'success', false, shopUndoOpts(snap));
       return true;
     }
     case 'add-shopping-item-manual': {
@@ -1015,10 +1039,10 @@ async function handleActionV2(action, id, el, e) {
       const text = input ? input.value.trim() : '';
       if (!text) return true;
       const parsed = parseShoppingInput(text);
-      const item = { id: uid(), name: parsed.name, amount: parsed.amount, ...(parsed.amountMax !== undefined ? { amountMax: parsed.amountMax } : {}), unit: parsed.unit, checked: false, recipeId: null, createdAt: Date.now(), sources: [], manual: true };
-      await dbPutShopping(item);
-      state.shopping.push(item);
+      const snap = shoppingSnapshot();
+      const res = await addManualShoppingItem(parsed);
       render();
+      if (res.merged) showToast(`„${res.item.name}“ zusammengeführt: ${shopAmountLine(res.item) || 'ohne Menge'}`, 'success', false, shopUndoOpts(snap));
       const fresh = document.getElementById('shoppingAddInput');
       if (fresh) focusWithoutScroll(fresh);
       return true;
@@ -1039,7 +1063,8 @@ async function handleActionV2(action, id, el, e) {
       else item.amount = rawAmount;   // Text oder Mehrdeutiges bleibt wie eingegeben
       item.unit = document.getElementById('shopEditUnit').value.trim();
       item.name = document.getElementById('shopEditName').value.trim() || item.name;
-      item.section = document.getElementById('shopEditSection').value;
+      const pickedSection = document.getElementById('shopEditSection').value;
+      if (pickedSection !== shopSectionFor(item)) { item.section = pickedSection; item.sectionUser = true; }   // nur eine echte Aenderung wird als Wahl des Nutzers festgehalten
       if ([item.amount, item.amountMax, item.unit, item.name].join('|') !== before) item.edited = true;   // von Hand geaendert: wird beim Zusammenfuehren nie ueberschrieben
       await dbPutShopping(item);
       closeModal();
@@ -1064,6 +1089,16 @@ async function handleActionV2(action, id, el, e) {
       await loadShopping();
       closeModal();
       showToast('Zusammenführung getrennt');
+      return true;
+    }
+    case 'remove-shop-source': {   // einen Beitrag aus der zusammengefuehrten Zeile nehmen, die anderen bleiben
+      const item = state.shopping.find(x => x.id === id);
+      const idx = parseInt(el.dataset.idx, 10);
+      if (!item || !Array.isArray(item.sources) || !(idx >= 0 && idx < item.sources.length)) return true;
+      const snap = shoppingSnapshot();
+      if (!(await shoppingRemoveSource(item, idx))) return true;
+      render();
+      showToast('Beitrag entfernt', 'success', false, shopUndoOpts(snap));
       return true;
     }
     case 'delete-shopping-item': {

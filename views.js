@@ -203,7 +203,10 @@ function deleteModal(r) {
 function importSummaryBanner(s, r) {
   if (!s) return '';
   const STATE = { ok: 'Erkannt', check: 'Bitte prüfen', missing: 'Fehlt' };
-  const row = (st, label, text) => `<li class="import-row import-row--${st}"><span class="import-state import-state--${st}">${STATE[st]}</span><span class="import-label">${label}</span><span class="import-text">${text}</span></li>`;
+  // Q B09: kompakte Prüfansicht. Erkanntes steht in EINER Zeile; als Liste nur, was wirklich zu prüfen ist.
+  const okParts = [];
+  const rowFull = (st, label, text) => `<li class="import-row import-row--${st}"><span class="import-state import-state--${st}">${STATE[st]}</span><span class="import-label">${label}</span><span class="import-text">${text}</span></li>`;
+  const row = (st, label, text) => { if (st === 'ok') { okParts.push(`<span class="import-found-item"><b>${label}</b> ${text}</span>`); return ''; } return rowFull(st, label, text); };
   const issues = s.issues || [];
   const has = (field, levels) => issues.some(x => x.field === field && (!levels || levels.includes(x.level)));
   // Teilzeiten bleiben getrennt stehen (nie addiert); gleiche Bezeichnungen wie in der Rezeptansicht
@@ -211,14 +214,13 @@ function importSummaryBanner(s, r) {
   const yieldTxt = r && yieldKnown(r) ? yieldText(r, r.servings) : '';
   const rows = [
     row(s.titleFound ? 'ok' : 'missing', 'Titel', s.titleFound ? escapeHtml(r ? r.title : '') : 'Bitte eintragen.'),
-    row(s.ingredientCount === 0 ? 'missing' : (has('ingredients') ? 'check' : 'ok'), 'Zutaten', `${s.ingredientCount} erkannt${s.groupCount ? `, ${s.groupCount} Gruppe${s.groupCount === 1 ? '' : 'n'}` : ''}${(s.noAmount || []).length ? `. Ohne Menge: ${escapeHtml(s.noAmount.join(', '))}` : ''}`),
+    row(s.ingredientCount === 0 ? 'missing' : (has('ingredients') || (s.noAmount || []).length ? 'check' : 'ok'), 'Zutaten', `${s.ingredientCount} erkannt${s.groupCount ? `, ${s.groupCount} Gruppe${s.groupCount === 1 ? '' : 'n'}` : ''}${(s.noAmount || []).length ? `. Menge prüfen: ${escapeHtml(s.noAmount.join(', '))} <button type="button" class="text-btn import-goto" data-action="form-goto-step" data-idx="2">Zu den Zutaten</button>` : ''}`),
     row(s.stepCount === 0 ? 'missing' : (has('steps') ? 'check' : 'ok'), 'Schritte', `${s.stepCount} erkannt${s.methodSteps ? `, davon ${s.methodSteps} mit alternativen Garmethoden` : ''}`),
     row(s.servingsFound ? (has('servings') ? 'check' : 'ok') : 'missing', 'Ergibt', s.servingsFound ? escapeHtml(yieldTxt) : 'Nicht angegeben. Die Mengen bleiben wie im Original.'),
     row(s.timeFound || partTimes.length ? 'ok' : 'missing', 'Zeit', s.timeFound ? `Gesamtzeit ${r ? fmtMinutes(r.timeMinutes) : ''}${partTimes.length ? ` (${partTimes.join(', ')})` : ''}` : partTimes.length ? `${partTimes.join(', ')}. Keine Gesamtzeit angegeben, es wird nichts zusammengerechnet.` : 'Nicht angegeben, bleibt leer.'),
     r && r.source ? row('ok', 'Quelle', escapeHtml(String(r.source))) : '',
-    s.notesFound ? row('ok', 'Notizen', 'Hinweise und Utensilien stehen in den Notizen, nicht in den Zutaten.') : '',
-    s.dietFound ? row('check', 'Ernährung', 'Als Vorschlag erkannt, bitte gegenprüfen.') : '',
-    s.categoryFound ? row('check', 'Gerichtstyp', 'Als Vorschlag erkannt, bitte gegenprüfen.') : '',
+    s.notesFound ? row('ok', 'Notizen', 'mit Hinweisen und Utensilien') : '',
+    s.dietFound || s.categoryFound ? row('check', [s.dietFound ? 'Ernährung' : '', s.categoryFound ? 'Gerichtstyp' : ''].filter(Boolean).join(' und '), 'Vorschlag, bitte kurz prüfen. <button type="button" class="text-btn import-goto" data-action="form-goto-step" data-idx="1">Zu den Kategorien</button>') : '',
     (s.lowConfidenceHints || []).length ? row('check', 'Unsicher', `${s.lowConfidenceHints.map(h => escapeHtml(categoryLabelFor(h.id))).join(', ')}: bitte manuell prüfen`) : '',
   ].filter(Boolean).join('');
   const ACTIONS = { 'import-split-ing': 'Aufteilen', 'import-ing-remove': 'Zeile entfernen', 'import-ing-to-step': 'Als Schritt übernehmen', 'import-next-recipe': 'Weiteres Rezept bearbeiten' };
@@ -230,7 +232,8 @@ function importSummaryBanner(s, r) {
   const raw = r && r._import && r._import.raw ? `<details class="import-raw"><summary>Originaltext anzeigen</summary><pre>${escapeHtml(r._import.raw)}</pre></details>` : '';
   return `<section class="import-summary" aria-labelledby="import-sum-title">
     <h2 class="import-summary-title" id="import-sum-title">${ICONS.sparkle} Rezept prüfen</h2>
-    <ul class="import-rows">${rows}</ul>
+    ${okParts.length ? `<p class="import-found"><span class="import-state import-state--ok">Erkannt</span> ${okParts.join(' ')}</p>` : ''}
+    ${rows ? `<ul class="import-rows" aria-label="Bitte prüfen">${rows}</ul>` : ''}
     ${issueHtml ? `<ul class="import-issues" aria-label="Zu prüfen">${issueHtml}</ul>` : ''}
     ${raw}
     <p class="hint-line">Gespeichert wird erst, wenn du auf „Speichern“ tippst.</p>

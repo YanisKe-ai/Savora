@@ -101,6 +101,49 @@ function nutUiHasIngredients(recipe) {
   return list.some((i) => i && i.name && String(i.name).trim());
 }
 
+/* ---------- B03: eine Zählregel für Übersicht und Dialog ----------
+   result.ledger (nutrition-calculator.js) führt jede Zutatenzeile genau einmal: counted (eingerechnet), excluded (bewusst nicht,
+   z. B. optional oder nach Geschmack) oder missing (sollte gerechnet werden, ging nicht). Ältere gespeicherte Ergebnisse haben
+   kein ledger (Berechnungsversion < 6), sie werden beim Öffnen still neu gerechnet. */
+const NUT_REASON_TEXT = {
+  'optional': 'optional, nicht eingerechnet',
+  'qualitative': 'keine feste Menge',
+  'no-amount': 'keine Menge angegeben',
+  'no-amount-vague': 'keine Menge angegeben',
+  'negligible': 'Gewürz in kleiner Menge, vernachlässigbar',
+  'nonCaloric': 'enthält keine Nährwerte',
+  'not-found': 'nicht erkannt',
+  'uncertain-match': 'Zuordnung noch unsicher',
+  'no-name': 'kein Zutatenname',
+  'volume-needs-density': 'Gewicht der Menge unbekannt',
+  'unknown-piece-weight': 'Gewicht pro Stück unbekannt',
+  'container-unit': 'Packungsgrösse unbekannt',
+  'unknown-unit': 'Einheit nicht verständlich',
+};
+function nutUiReasonText(reason) { return NUT_REASON_TEXT[reason] || 'nicht berechenbar'; }
+function nutUiLedgerCounts(result) {
+  const L = result && Array.isArray(result.ledger) ? result.ledger : null;
+  if (!L) return null;
+  const left = L.filter((e) => e.state !== 'counted');
+  return {
+    total: L.length,                                          // Zutaten insgesamt
+    recognized: L.filter((e) => e.recognized).length,         // als Lebensmittel erkannt
+    withAmount: L.filter((e) => e.hasAmount).length,          // mit Menge
+    counted: L.filter((e) => e.state === 'counted').length,   // tatsächlich eingerechnet
+    // «Parmesan (optional)» mit Grund «optional»: das Wort nicht doppelt zeigen
+    left: left.map((e) => ({ name: e.reason === 'optional' ? String(e.name).replace(/\s*\(optional\)\s*$/i, '') : e.name, state: e.state, reason: e.reason, text: nutUiReasonText(e.reason) })),
+  };
+}
+function nutUiCountText(c) {
+  if (!c || !c.total) return '';
+  if (!c.left.length) return c.total === 1 ? 'Die Zutat ist eingerechnet.' : `Alle ${c.total} Zutaten sind eingerechnet.`;
+  return `${c.counted} von ${c.total} ${c.total === 1 ? 'Zutat' : 'Zutaten'} eingerechnet.`;
+}
+function nutUiLeftListText(c) {
+  if (!c || !c.left.length) return '';
+  return 'Nicht eingerechnet: ' + c.left.map((e) => `${e.name} (${e.text})`).join(', ') + '.';
+}
+
 /* Anzeigezustand aus Status + Ergebnis:
    full | partial (≥ Hälfte, Teilsumme) | few (zu wenig) | empty | none (nie berechnet) | stale | failed */
 function nutUiView(recipe, st) {
@@ -220,10 +263,16 @@ function nutUiMissingNote(cov) {
   const names = cov.missing.map((m) => m.name).filter(Boolean);
   const n = Math.max(names.length, (cov.total || 0) - (cov.counted || 0));
   if (names.length && names.length <= 2 && n <= 2) return `Ohne ${names.join(' und ')} gerechnet. Die Werte sind eher etwas zu tief.`;
-  return `${n} Zutaten fehlen in der Rechnung. Die Werte sind eher zu tief.`;
+  return n === 1 ? '1 Zutat fehlt in der Rechnung. Die Werte sind eher zu tief.' : `${n} Zutaten fehlen in der Rechnung. Die Werte sind eher zu tief.`;
 }
 function nutUiMatchBtn(recipe, cls) {
   return `<button type="button" class="${cls || 'text-btn'} nut-match-btn" data-action="nutrition-open-match" data-id="${escapeAttr(recipe.id)}">Zutaten zuordnen</button>`;
+}
+function nutUiCountsHtml(result) {
+  const c = nutUiLedgerCounts(result);
+  if (!c || !c.total) return '';
+  const rule = c.left.some((e) => e.reason === 'optional' || e.reason === 'qualitative' || e.reason === 'no-amount-vague') ? ' Optionale Zutaten und «nach Geschmack» werden nicht eingerechnet.' : '';
+  return `<p class="nut-foot nut-counts" data-nut-counts>${escapeHtml(nutUiCountText(c))} ${escapeHtml(nutUiLeftListText(c))}${rule}</p>`.replace(/\s+<\/p>/, '</p>');
 }
 function nutUiValuesPanel(recipe, view) {
   const result = view.result;
@@ -252,6 +301,7 @@ function nutUiValuesPanel(recipe, view) {
     </table>
     ${view.kind === 'partial' ? `<p class="nut-note">${escapeHtml(nutUiMissingNote(view.cov))} ${nutUiMatchBtn(recipe)}</p>` : ''}
     ${result.needsServings ? `<p class="nut-note">${NUT_SERVINGS_HINT} <button type="button" class="text-btn" data-action="edit-recipe" data-id="${escapeAttr(recipe.id)}">Ertrag ergänzen</button></p>` : ''}
+    ${nutUiCountsHtml(result)}
     <p class="nut-foot">${escapeHtml(foot)}</p>
     <details class="nut-more" data-nut-more ${state.nutritionMoreOpen ? 'open' : ''}>
       <summary>Mehr Werte und Optionen</summary>
@@ -278,7 +328,7 @@ function nutUiPanelHtml(recipe, view) {
   switch (view.kind) {
     case 'full': case 'partial': return nutUiValuesPanel(recipe, view);
     case 'few': return `<p class="nut-state">Zu wenige Zutaten erkannt für eine Schätzung.</p>
-      <p class="nut-foot">${view.cov.counted} von ${view.cov.total} Zutaten erkannt.</p>${nutUiMatchBtn(recipe, 'outline-btn')}`;
+      ${nutUiCountsHtml(view.result) || `<p class="nut-foot">${view.cov.counted} von ${view.cov.total} ${view.cov.total === 1 ? 'Zutat' : 'Zutaten'} eingerechnet.</p>`}${nutUiMatchBtn(recipe, 'outline-btn')}`;
     case 'empty': return nutUiHasIngredients(recipe)
       ? `<p class="nut-state">Keine Zutat lässt sich berechnen.</p><p class="nut-foot">Wasser, Salz und Gewürze in kleinen Mengen zählen nicht.</p>${nutUiMatchBtn(recipe, 'outline-btn')}`
       : `<p class="nut-state">Noch keine Zutaten.</p><p class="nut-foot">Nährwerte werden aus den Zutaten berechnet.</p>`;
@@ -359,11 +409,23 @@ function cssAttrNut(v) { return String(v).replace(/["\\]/g, '\\$&'); }
 /* v86: gleiche Zählung wie Reiter und PDF (nutritionCoverageOf, Vertrag RECHNUNG). Probe-Rechnung ohne Speichern. */
 async function nutMatchCoverage(recipe) {
   if (!recipe || typeof calculateRecipeNutrition !== 'function') return null;
-  try { const res = await calculateRecipeNutrition(recipe); const c = nutUiCoverage(res); return c && c.total !== null ? c : null; } catch (e) { return null; }
+  try { const res = await calculateRecipeNutrition(recipe); const c = nutUiCoverage(res); return c && c.total !== null ? Object.assign({}, c, { ledger: res.ledger || null }) : null; } catch (e) { return null; }
 }
 function nutMatchCoverageText(cov, sure, all) {
-  if (cov) return cov.total ? `${cov.counted} von ${cov.total} Zutaten eingerechnet` : 'Keine berechenbaren Zutaten';
-  return `${sure} von ${all} Zutaten erkannt`;
+  const c = cov && cov.ledger ? nutUiLedgerCounts({ ledger: cov.ledger }) : null;
+  if (c && c.total) return `${c.total} Zutaten insgesamt, ${c.recognized} als Lebensmittel erkannt, ${c.withAmount} mit Menge, ${c.counted} eingerechnet.`;
+  if (cov) return cov.total ? `${cov.counted} von ${cov.total} ${cov.total === 1 ? 'Zutat' : 'Zutaten'} eingerechnet` : 'Keine berechenbaren Zutaten';
+  return `${sure} von ${all} ${all === 1 ? 'Zutat' : 'Zutaten'} erkannt`;
+}
+// Zeile im Zuordnen-Dialog: Zustand dieser Zutat in der Rechnung (aus derselben Probe-Rechnung wie die Übersicht)
+function nutMatchLedgerEntry(name) {
+  const L = state.nutritionMatchCov && state.nutritionMatchCov.ledger;
+  return L ? L.find((e) => e.name === String(name).trim()) || null : null;
+}
+function nutMatchStateHint(name) {
+  const e = nutMatchLedgerEntry(name);
+  if (!e) return '';
+  return e.state === 'counted' ? '<span class="nutrition-prep-hint">eingerechnet</span>' : `<span class="nutrition-prep-hint">nicht eingerechnet: ${escapeHtml(nutUiReasonText(e.reason))}</span>`;
 }
 function nutritionStatusIcon(status) {
   if (status === 'matched') return `<span class="nutrition-status-icon ok">${ICONS.check}</span>`;
@@ -382,6 +444,7 @@ function nutritionMatchRow(item) {
         <span class="nutrition-match-ingredient">${name}</span>
         <span class="nutrition-match-food">${foodName}</span>
         ${prepHint}
+        ${nutMatchStateHint(item.ingredient.name)}
       </div>
       <button type="button" class="nutrition-match-change" data-action="nutrition-select-ingredient" data-name="${name}" aria-label="Zuordnung für ${name} ändern">Ändern</button>
     </li>`;
@@ -396,6 +459,7 @@ function nutritionMatchRow(item) {
         <span class="nutrition-match-ingredient">${name}</span>
         <span class="nutrition-match-food">${statusText}</span>
         ${prepHint}
+        ${nutMatchStateHint(item.ingredient.name)}
       </div>
       ${ICONS.chevronRight}
     </button>
@@ -403,6 +467,17 @@ function nutritionMatchRow(item) {
   </li>`;
 }
 
+// Zeilen, die nicht in der Zuordnungsliste stehen (z. B. «Salz nach Geschmack»), aber nicht eingerechnet sind: sichtbar mit Grund
+function nutMatchOutsideList(items) {
+  const L = state.nutritionMatchCov && state.nutritionMatchCov.ledger;
+  if (!L) return '';
+  // gleiche Zutat mehrfach im Rezept: je Name nur so viele Einträge auslassen, wie in der Zuordnungsliste stehen
+  const inList = new Map();
+  items.forEach((i) => { const k = String(i.ingredient.name).trim(); inList.set(k, (inList.get(k) || 0) + 1); });
+  const rest = L.filter((e) => { const n = inList.get(e.name) || 0; if (n > 0) { inList.set(e.name, n - 1); return false; } return e.state !== 'counted'; });
+  if (!rest.length) return '';
+  return `<div class="nutrition-outside" data-nut-outside><p class="nut-foot">Nicht eingerechnet:</p><ul class="nutrition-match-list">${rest.map((e) => `<li class="nutrition-match-item"><div class="nutrition-match-text"><span class="nutrition-match-ingredient">${escapeHtml(e.name)}</span><span class="nutrition-match-food">${escapeHtml(nutUiReasonText(e.reason))}</span></div></li>`).join('')}</ul></div>`;
+}
 function nutritionMatchStage(recipe) {
   const items = state.nutritionMatchItems;
   const sureCount = items.filter((i) => i.status === 'matched').length;
@@ -413,9 +488,10 @@ function nutritionMatchStage(recipe) {
     ${reviewItems.some((i) => i.status === 'uncertain' && i.food) ? `<button type="button" class="outline-btn nutrition-accept-all" data-action="nutrition-accept-suggestions">Alle Vorschläge übernehmen</button>` : ''}
     ${reviewItems.length ? `<ul class="nutrition-match-list">${reviewItems.map(nutritionMatchRow).join('')}</ul>` : ''}
     ${sureCount ? `<details class="nutrition-sure-details">
-      <summary>${sureCount} sicher erkannte Zutat${sureCount === 1 ? '' : 'en'} anzeigen</summary>
+      <summary>${sureCount} erkannte${sureCount === 1 ? 's Lebensmittel' : ' Lebensmittel'} anzeigen</summary>
       <ul class="nutrition-match-list">${items.filter((i) => i.status === 'matched').map(nutritionMatchRow).join('')}</ul>
     </details>` : ''}
+    ${nutMatchOutsideList(items)}
     ${!items.length ? `<p class="nutrition-empty-text">Keine berechenbaren Zutaten gefunden.</p>` : ''}
     <div class="form-actions">
       <button type="button" class="ghost-btn" data-action="close-modal">Abbrechen</button>

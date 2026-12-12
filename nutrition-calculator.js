@@ -1,6 +1,6 @@
 /* ---------- Nutrition: Berechnungsengine (Implementierungsauftrag Punkt 16-23) ---------- */
 
-const NUTRITION_CALC_VERSION = 5;   // 5 (v0.86): Abdeckung coverage/partial, Salz aus Natrium, Bouillon-Konzentrat, "ca. 200", Frischepruefung mit Zuordnungen; 4: Klammerzusaetze zaehlen nicht zum Zutatennamen, Altbestand "1/2 Zwiebel" mit Name "(fein geraspelt)";  2: Zuordnung ueber Alias-Tabelle, Richtdichten; 3: Mengenbereiche als Spanne, keine stille Portion 1; aeltere Ergebnisse gelten als veraltet
+const NUTRITION_CALC_VERSION = 6;   // 6 (Qualitaetsupgrade B03): ledger = jede Zutat mit Zustand und Grund; 5 (v0.86): Abdeckung coverage/partial, Salz aus Natrium, Bouillon-Konzentrat, "ca. 200", Frischepruefung mit Zuordnungen; 4: Klammerzusaetze zaehlen nicht zum Zutatennamen, Altbestand "1/2 Zwiebel" mit Name "(fein geraspelt)";  2: Zuordnung ueber Alias-Tabelle, Richtdichten; 3: Mengenbereiche als Spanne, keine stille Portion 1; aeltere Ergebnisse gelten als veraltet
 
 /* Zeilen, die erkennbar keine berechenbare Menge tragen ("Salz nach Geschmack", "etwas
    Butter", "eine Handvoll Nüsse", ...) fliessen NICHT als Fehler, sondern als bewusst
@@ -137,22 +137,25 @@ async function calculateRecipeNutrition(recipe) {
   let relevantCount = 0;
   const unresolvedIngredients = [];
   const missing = [];   // v0.86 coverage.missing: [{ name, reason }]
+  const ledger = [];    // B03: jede Zutatenzeile genau einmal: { name, state: 'counted' | 'excluded' | 'missing', reason, recognized, hasAmount }
+  const note = (rawIng, ing, state, reason, recognized) => ledger.push({ name: String(rawIng.name).trim(), state, reason, recognized: !!recognized, hasAmount: qtyIsNumeric(qtyFromIngredientLoose(ing)) });
   const sourcesUsed = new Set();
 
   for (const rawIng of ingredients) {
     if (!rawIng || !rawIng.name || !rawIng.name.trim()) continue;
     const ing = Object.assign({}, rawIng, nutPrepareIngredient(rawIng));   // Import-Formen zusammenfassen (Saft von 1/2 Zitrone, Becher (200 ml) ...)
-    if (isQualitativeIngredient(ing)) continue; // bewusst ausgeschlossen, kein Fehler
+    if (isQualitativeIngredient(ing)) { note(rawIng, ing, 'excluded', 'qualitative', false); continue; } // bewusst ausgeschlossen, kein Fehler
 
     const ingredientInfo = normalizeIngredientPhrase(ing.name);
     // Punkt 42: optionale Zutaten ("nach Belieben", "wer mag", ...) NICHT automatisch in die
     // Naehrwerte einrechnen, solange unklar ist, ob sie tatsaechlich verwendet wurden — genauso
     // bewusst ausgeschlossen wie eine vage Mengenangabe, kein Fehler/Confidence-Abzug.
-    if (ingredientInfo.optional || OPTIONAL_MARKER_PATTERNS.some((p) => p.test(ing.bracketText || '')) || /^\s*(optional|evtl\.?|eventuell|wer mag)\b/i.test(ing.name) || /^\s*(optional|evtl\.?|eventuell|wer mag)\b/i.test(ing.bracketText || '')) continue;
+    if (rawIng.optional === true || ingredientInfo.optional || OPTIONAL_MARKER_PATTERNS.some((p) => p.test(ing.bracketText || '')) || /^\s*(optional|evtl\.?|eventuell|wer mag)\b/i.test(ing.name) || /^\s*(optional|evtl\.?|eventuell|wer mag)\b/i.test(ing.bracketText || '')) { let optRec = false; try { const om = await matchIngredient(ing.name, recipe.steps, { originalName: rawIng.name, recipe }); optRec = !!(om && (om.food || om.skipped)); } catch (e) { optRec = false; } note(rawIng, ing, 'excluded', 'optional', optRec); continue; }
 
     if (!String(ing.name || '').trim()) {
       // Nach dem Entfernen der Klammern bleibt kein Zutatenname (nur ein Hinweis): mit Menge ehrlich als nicht berechenbar melden, nie still weglassen
-      if (qtyIsNumeric(qtyFromIngredientLoose(ing))) { relevantCount++; unresolvedCount++; unresolvedIngredients.push({ name: String(rawIng.name).trim(), reason: 'no-name' }); missing.push({ name: String(rawIng.name).trim(), reason: 'no-name' }); }
+      if (qtyIsNumeric(qtyFromIngredientLoose(ing))) { relevantCount++; unresolvedCount++; unresolvedIngredients.push({ name: String(rawIng.name).trim(), reason: 'no-name' }); missing.push({ name: String(rawIng.name).trim(), reason: 'no-name' }); note(rawIng, ing, 'missing', 'no-name', false); }
+      else note(rawIng, ing, 'excluded', 'no-name', false);
       continue;
     }
 
@@ -161,7 +164,7 @@ async function calculateRecipeNutrition(recipe) {
       // Wasser und Gewuerze in Kleinstmengen: nicht mitrechnen, kein Fehler. Grosse Mengen eines
       // Gewuerz-Begriffs (z.B. 100 g Kraeuter) werden dagegen normal gesucht.
       if (match.skipped === 'negligible' && !isNegligibleAmount(ing)) match = await matchIngredient(ing.name, recipe.steps, { ignoreNegligible: true, originalName: rawIng.name, recipe });
-      else { skippedCount++; continue; }
+      else { skippedCount++; note(rawIng, ing, 'excluded', match.skipped === 'nonCaloric' ? 'nonCaloric' : 'negligible', true); continue; }
     }
     // Ohne Mengenangabe laesst sich nichts berechnen: transparent auflisten statt das ganze Ergebnis zu blockieren
     if (!qtyIsNumeric(qtyFromIngredientLoose(ing))) {
@@ -169,7 +172,8 @@ async function calculateRecipeNutrition(recipe) {
       if (match.food && (match.viaAlias || match.confirmed || String(ing.name).trim().split(/\s+/).length <= 3) && !/\b(salz|pfeffer|muskat|gewürz\w*|kräuter\w*|zimt|curry\w*|paprikapulver)\b/i.test(ing.name)) {
         unquantified.push(ing.name);
         missing.push({ name: ing.name, reason: 'no-amount' });   // v0.86: einheitliche Zaehlung, eine erkannte Zutat ohne Menge "fehlt"
-      }
+        note(rawIng, ing, 'missing', 'no-amount', true);
+      } else note(rawIng, ing, 'excluded', 'no-amount-vague', !!match.food);   // Gewuerz oder Fliesstext ohne Menge: bewusst nicht gerechnet
       continue;
     }
     relevantCount++;
@@ -177,6 +181,7 @@ async function calculateRecipeNutrition(recipe) {
       unresolvedCount++;
       unresolvedIngredients.push({ name: ing.name, reason: 'not-found' });
       missing.push({ name: ing.name, reason: 'not-found' });
+      note(rawIng, ing, 'missing', 'not-found', false);
       continue;
     }
 
@@ -187,17 +192,20 @@ async function calculateRecipeNutrition(recipe) {
       unresolvedCount++;
       unresolvedIngredients.push({ name: ing.name, reason: grams.reason });
       missing.push({ name: ing.name, reason: grams.reason || 'no-grams' });
+      note(rawIng, ing, 'missing', grams.reason || 'no-grams', true);
       continue;
     }
     if (match.status === 'uncertain') {
       unresolvedCount++;
       unresolvedIngredients.push({ name: ing.name, reason: 'uncertain-match', candidate: match.food.name });
       missing.push({ name: ing.name, reason: 'uncertain-match' });
+      note(rawIng, ing, 'missing', 'uncertain-match', true);
       // Trotzdem NICHT in die Summe aufnehmen — ein unsicherer Match soll die Zahl nicht verfaelschen.
       continue;
     }
 
     matchedCount++;
+    note(rawIng, ing, 'counted', 'counted', true);
     if ((match.approx || grams.concentrate) && match.food) approximations.push({ name: ing.name, food: match.food.name + (grams.concentrate ? ' (aus Konzentrat umgerechnet)' : '') });
     if (grams.estimated) estimatedCount++;
     if (grams.range) rangeCount++;
@@ -303,6 +311,7 @@ async function calculateRecipeNutrition(recipe) {
     approximations,
     complete: unresolvedCount === 0 && relevantCount > 0,
     coverage,
+    ledger,
     partial,
     enoughForEstimate,
     nutrientsTotal,

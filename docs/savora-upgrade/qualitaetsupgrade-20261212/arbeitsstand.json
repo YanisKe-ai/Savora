@@ -1,0 +1,207 @@
+{
+ "run_id": "qualitaetsupgrade-20261212",
+ "baseline": {
+  "repository": "YanisKe-ai/Savora",
+  "branch": "main",
+  "head": "8c1b6406",
+  "effective_working_state_snapshot": "/Users/yanis/Desktop/Savora/sicherungen/qualitaetsupgrade-20261212 (ungesicherte Nutzeränderungen: ios/App/App.xcodeproj/project.pbxproj als Patch, 3 unversionierte Dateien mit SHA256)",
+  "data_schema": "siehe Bestandsaufnahme"
+ },
+ "rollback": {
+  "manifest_path": "tools/runs/qualitaetsupgrade-20261212.json",
+  "exact_command": "python3 tools/savora_ruecknahme.py qualitaetsupgrade-20261212 --ausfuehren",
+  "chat_auftrag": "SAVORA ZURUECK",
+  "preflight_passed": false,
+  "final_copy_test_passed": false,
+  "getestet": "Klon: Rücknahme ergibt Baseline-Code, spätere Änderung und unversionierte Datei bleiben, zweiter Aufruf ohne Wirkung, Konflikt (VERSION) stoppt, fehlendes Manifest/fremdes Repo stoppt, Daten aus 0.98.0 im alten Code lesbar."
+ },
+ "tasks": [
+  {
+   "id": "B01",
+   "status": "behoben",
+   "current_reproduction": "«Optional: 30 g Parmesan» blieb ganzer Name ohne Menge",
+   "changed_files": [
+    "quantity.js",
+    "ingredient-identity.js",
+    "state.js"
+   ],
+   "verification": [
+    "tests/test_q_zutaten.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B02",
+   "status": "behoben",
+   "current_reproduction": "Vorrat zeigte 4 von 6, Knoblauchzehen fehlend trotz Knoblauch",
+   "changed_files": [
+    "pantry.js",
+    "ingredient-identity.js"
+   ],
+   "verification": [
+    "tests/test_q_zutaten.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B03",
+   "status": "behoben",
+   "current_reproduction": "Übersicht «5 von 5», Dialog «6 sicher erkannt» bei 7 Zeilen",
+   "changed_files": [
+    "nutrition-calculator.js",
+    "nutrition-ui.js",
+    "pdf-model.js"
+   ],
+   "verification": [
+    "tests/test_q_naehrwerte_pdf_offline.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B04",
+   "status": "behoben",
+   "current_reproduction": "375 g aus Rezept und 125 g von Hand blieben zwei Zeilen",
+   "changed_files": [
+    "shopping.js",
+    "recipe-model.js",
+    "actions-v2.js",
+    "views-v2.js"
+   ],
+   "verification": [
+    "tests/test_q_einkauf.py",
+    "tests/test_paket37_plan.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B05",
+   "status": "behoben",
+   "current_reproduction": "gleicher Wochenplan-Eintrag zählte doppelt",
+   "changed_files": [
+    "shopping.js",
+    "actions-v2.js",
+    "views-v2.js"
+   ],
+   "verification": [
+    "tests/test_q_einkauf.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B06",
+   "status": "behoben",
+   "current_reproduction": "Spaghetti unter Backzutaten",
+   "changed_files": [
+    "recipe-model.js",
+    "shopping.js"
+   ],
+   "verification": [
+    "tests/test_q_einkauf.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B07",
+   "status": "bereits_behoben",
+   "current_reproduction": "in 0.97.0 behoben (ein Timerbereich mit Pause)",
+   "changed_files": [],
+   "verification": [
+    "tests/test_q_integrator.py",
+    "tests/test_kv4_kochmodus.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B08",
+   "status": "bereits_behoben",
+   "current_reproduction": "in 0.97.0 behoben (kein Mengeneinschub im Kochmodus-Text)",
+   "changed_files": [],
+   "verification": [
+    "tests/test_q_integrator.py",
+    "tests/test_v96_kochmodus.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B09",
+   "status": "behoben",
+   "current_reproduction": "lange «Erkannt»-Liste, «Ohne Menge» ohne Weg zur Korrektur",
+   "changed_files": [
+    "views.js",
+    "styles-v2.css"
+   ],
+   "verification": [
+    "tests/test_q_integrator.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B10",
+   "status": "behoben",
+   "current_reproduction": "leerer Drucktitel ohne Vorschlag",
+   "changed_files": [
+    "cookbooks.js",
+    "cover-editor.js",
+    "recipe-model.js"
+   ],
+   "verification": [
+    "tests/test_q_naehrwerte_pdf_offline.py",
+    "tests/test_paket37_books.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B11",
+   "status": "behoben",
+   "current_reproduction": "«App: 16 Dateien fehlen» (optionale Dateien falsch eingeordnet)",
+   "changed_files": [
+    "settings-konto.js"
+   ],
+   "verification": [
+    "tests/test_q_naehrwerte_pdf_offline.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B12",
+   "status": "behoben",
+   "current_reproduction": "«1 Rezepte», «1 Zutaten fehlen»",
+   "changed_files": [
+    "pantry.js",
+    "nutrition-ui.js",
+    "pdf-model.js"
+   ],
+   "verification": [
+    "tests/test_q_zutaten.py",
+    "tests/test_q_naehrwerte_pdf_offline.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B13",
+   "status": "behoben",
+   "current_reproduction": "Teilen nur als Veröffentlichung möglich",
+   "changed_files": [
+    "views-v2.js",
+    "actions-v2.js",
+    "styles-v2.css"
+   ],
+   "verification": [
+    "tests/test_q_integrator.py"
+   ],
+   "blocker": null
+  },
+  {
+   "id": "B14",
+   "status": "bereits_behoben",
+   "current_reproduction": "«Heute» im Wochenplan existiert bereits",
+   "changed_files": [],
+   "verification": [
+    "tests/test_q_integrator.py"
+   ],
+   "blocker": null
+  }
+ ],
+ "next_step": "Prüfung, CI, Live-Schaltung (PR 118)",
+ "fehlgeschlagene_ansaetze": []
+}

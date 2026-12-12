@@ -164,7 +164,7 @@ async def main():
         await page.fill('#pasteText', ORIG)
         await page.click('[data-action="do-paste-import"]'); await page.wait_for_timeout(500)
         banner = await ev("() => document.querySelector('.import-summary') ? document.querySelector('.import-summary').innerText : ''")
-        check('Vorschau: Zustände Erkannt / Fehlt statt pauschalem Erfolg', 'Erkannt' in banner and 'Fehlt' in banner and '9 Schälchen' in banner and 'Ohne Menge: Pfeffer, Muskatnuss' in banner, banner[:300].replace('\n', ' | '))
+        check('Vorschau: Zustände Erkannt / Fehlt statt pauschalem Erfolg', 'Erkannt' in banner and 'Fehlt' in banner and '9 Schälchen' in banner and 'Menge prüfen: Pfeffer, Muskatnuss' in banner, banner[:300].replace('\n', ' | '))
         check('Vorschau: Originaltext zum Nachschlagen', await ev("() => !!document.querySelector('.import-raw pre') && document.querySelector('.import-raw pre').textContent.includes('Utensilien')"))
         check('Formular: Zutaten, Schritte, Ausbeute befüllt', await ev("() => document.querySelectorAll('[data-ing-row], .ing-row-edit, #ingRows .repeat-row').length >= 4 && document.getElementById('f-servings').value === '9'"))
         # Korrektur: Zutatenzeile mit mehreren Lebensmitteln aufteilen
