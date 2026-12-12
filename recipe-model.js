@@ -757,15 +757,17 @@ function getCookbookConfig() {
   if (!cfg || !Array.isArray(cfg.items)) {
     // Ohne gespeicherte Auswahl verhaelt sich der Export wie bisher: alle Rezepte (auch ein Stub mit nur Titelblatt-Daten).
     const stub = cfg || {};
-    return { title: stub.title || state.cookbookTitle || '', subtitle: stub.subtitle || '', author: stub.author || '', coverRecipeId: stub.coverRecipeId || '', chapters: stub.chapters || [], items: state.recipes.map(r => ({ recipeId: r.id, chapterId: '' })), isDefault: true, ...(stub.showLogo === false ? { showLogo: false } : {}), ...(stub.printName ? { printName: stub.printName } : {}), cover };
+    return cookbookApplyTitleSuggestion({ title: stub.title || state.cookbookTitle || '', subtitle: stub.subtitle || '', author: stub.author || '', coverRecipeId: stub.coverRecipeId || '', chapters: stub.chapters || [], items: state.recipes.map(r => ({ recipeId: r.id, chapterId: '' })), isDefault: true, ...(stub.showLogo === false ? { showLogo: false } : {}), ...(stub.printName ? { printName: stub.printName } : {}), ...(stub.titleCleared ? { titleCleared: true } : {}), cover });
   }
   cfg.items = (cfg.items || []).filter(it => ids.has(it.recipeId));
   cfg.chapters = cfg.chapters || [];
   cfg.cover = cover;
-  return cfg;
+  return cookbookApplyTitleSuggestion(cfg);
 }
 function saveCookbookConfig(cfg) {
   const copy = { ...cfg }; delete copy.isDefault;
+  if (copy.titleSuggested) { copy.title = String(cookbookGetRaw().title || ''); }   // B10: der Vorschlag (Kochbuchname) wird nie still als eigener Titel gespeichert
+  delete copy.titleSuggested;
   cookbookSetRaw(copy);   // schreibt ins aktive Projekt; die alte Einzelkonfiguration bleibt unberuehrt
 }
 // Reihenfolge fuer den Export: Kapitel in ihrer Reihenfolge, Rezepte ohne Kapitel am Ende.

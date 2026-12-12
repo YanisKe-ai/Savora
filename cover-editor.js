@@ -96,6 +96,7 @@ function ceLoadFromStore() {
   ce.model = coverModelFromLegacy(raw);
   if (!ce.model.date && cfg.cover && cfg.cover.date) ce.model.date = cfg.cover.date;
   ce.texts = { title: cfg.title || '', subtitle: cfg.subtitle || '', author: cfg.author || '', showLogo: cfg.showLogo !== false };
+  ce.titleSuggested = !!cfg.titleSuggested;   // B10: das Feld zeigt den Kochbuchnamen als Vorschlag, gespeichert wird er nur nach eigener Eingabe
   ce.coverDirty = false;
   ce.savedSig = ceStoredSig();
 }
@@ -208,7 +209,8 @@ function ceSaveNow() {
   clearTimeout(ce.saveTimer); ce.saveTimer = 0;
   if (!ce.model) return true;
   try {
-    const raw = cookbookGetRaw(), next = { ...raw, title: ce.texts.title.trim(), subtitle: ce.texts.subtitle.trim(), author: ce.texts.author.trim() };
+    const raw = cookbookGetRaw(), next = { ...raw, title: ce.titleSuggested ? String(raw.title || '') : ce.texts.title.trim(), subtitle: ce.texts.subtitle.trim(), author: ce.texts.author.trim() };
+    if (!ce.titleSuggested) { if (next.title) { if ('titleCleared' in next) delete next.titleCleared; } else next.titleCleared = true; }   // B10: bewusst leer wird gemerkt (additiv)
     if (ce.texts.showLogo === false) next.showLogo = false; else if ('showLogo' in next) next.showLogo = true;
     const cv = ceStoredCover(); if (cv) next.cover = cv;
     cookbookSetRaw(next);
@@ -230,6 +232,7 @@ function ceSetText(key, value, final) {
   if (ce.texts[key] === v) return;
   ceCheckpoint('text:' + key);
   ce.texts[key] = v;
+  if (key === 'title') ce.titleSuggested = false;   // B10: ab jetzt ist es die Entscheidung der Person
   ceAfterChange({ now: !!final });
 }
 
@@ -324,7 +327,7 @@ function ceFieldCard(id) {
     const dk = id === 'name' ? 'author' : id;
     input = `<input type="text" id="${inputId}" data-cb-field="${dk}" value="${ceEsc(ceTextOf(id))}" autocomplete="off">`;
   }
-  const hint = id === 'title' && !ce.texts.title.trim() ? '<p class="ce-hint">Ohne Titel bleibt das Titelblatt leer.</p>' : '';
+  const hint = id === 'title' && ce.titleSuggested ? '<p class="ce-hint" data-title-hint="suggested">Vorschlag: Name des Kochbuchs. Du kannst ihn ändern oder löschen.</p>' : (id === 'title' && !ce.texts.title.trim() ? '<p class="ce-hint" data-title-hint="empty">Ohne Titel bleibt das Titelblatt leer.</p>' : '');
   const dateSwitch = id === 'date' ? `<label class="check-row ce-switch"><input type="checkbox" role="switch" data-cb-cover-flag="showDate" aria-label="Datum auf dem Titelblatt zeigen" ${ce.model.showDate === false ? '' : 'checked'}><span aria-hidden="true">Zeigen</span></label>` : '';
   const tools = dateSwitch + (sel
     ? `${id === 'date' ? '' : `<button type="button" class="ce-chip ce-textbtn" data-ce="edit" data-f="${id}" data-k="edit-${id}">Text bearbeiten</button>`}${id === 'extra1' && ceTextOf('extra1') ? `<button type="button" class="ce-chip ce-textbtn" data-ce="clear-extra" data-k="clear-extra">Zeile entfernen</button>` : ''}`
