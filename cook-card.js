@@ -203,7 +203,7 @@ function cookSheetInner(r, steps, idx) {
         <fieldset class="cv3-scale"><legend class="cv3-menu-label">Schriftgrösse</legend><div class="cv3-seg">${['Normal', 'Gross', 'Sehr gross'].map((l, n) => `<button type="button" class="cv3-seg-btn ${n === scale ? 'is-on' : ''}" data-action="cook-font-set" data-scale="${n}" aria-pressed="${n === scale}">${l}</button>`).join('')}</div></fieldset>
         <div class="menu-list">
           ${step && step._sourceIndex !== undefined ? `<button type="button" class="menu-item" data-action="cook-edit-step-ings" data-idx="${step._sourceIndex}">${ICONS.edit}<span>Zutaten für diesen Schritt anpassen</span></button>` : ''}
-          ${links && links.length && typeof cookLinksButtonHtml === 'function' ? `<button type="button" class="menu-item" data-action="cook-links" data-id="${escapeAttr(r.id)}">${ICONS.link}<span>Passt dazu</span></button>` : ''}
+          ${links && links.length && typeof cookLinksButtonHtml === 'function' ? `<button type="button" class="menu-item" data-action="cook-links" data-id="${escapeAttr(r.id)}">${ICONS.link}<span>Passt dazu (${links.length})</span></button>` : ''}
           ${typeof cookVoiceSupported === 'function' && cookVoiceSupported() ? `<button type="button" class="menu-item" data-action="cook-voice-control" aria-pressed="${!!state.cookVoiceControl}">${ICONS.mic || ''}<span>Sprachsteuerung ${state.cookVoiceControl ? 'aus' : 'ein'}<span class="menu-item-hint">«weiter», «zurück», «Timer»</span></span></button>` : ''}
         </div>
         ${wl ? `<p class="cv3-menu-note">${escapeHtml(wl)}</p>` : ''}

@@ -92,7 +92,8 @@ async def data_tests(p):
     async def cook_chips(rid, step):
         await page.evaluate(f"() => {{ state.modal = null; state.activeRecipeId = '{rid}'; state.cookStepIndex = {step}; state.cookFinished = false; state.cookShowAllIngredients = false; state.cookAllSteps = false; state.view = 'cookmode'; render(); }}")
         await page.wait_for_timeout(150)
-        return await page.evaluate("Array.from(document.querySelectorAll('.cook-ing')).map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
+        # v0.96: Rezeptkarte, Zeile «Menge Name» aus .cv3-ing-amt und .cv3-ing-name (gleiches Format wie die alten Chips)
+        return await page.evaluate("Array.from(document.querySelectorAll('.cv3-card .cv3-ing-btn')).map(e => ((e.querySelector('.cv3-ing-amt') ? e.querySelector('.cv3-ing-amt').firstChild.textContent + ' ' : '') + e.querySelector('.cv3-ing-name').textContent).replace(/\\s+/g, ' ').trim())")
     s1 = await cook_chips(buns, 0); s2 = await cook_chips(buns, 1); q2 = await cook_chips(qa, 1)
     check('F03 Buns Schritt 1 mit Trockenhefe', any('Trockenhefe' in c for c in s1), str(s1))
     check('F03 Buns Schritt 2: Ei, Weissmehl, Teig-Salz (8 g), nicht Fuellungs-Salz (4 g)', any(c.startswith('1 Ei') for c in s2) and any('Weissmehl' in c for c in s2) and any(c.startswith('8 g Salz') for c in s2) and not any(c.startswith('4 g Salz') for c in s2), str(s2))
@@ -100,13 +101,14 @@ async def data_tests(p):
     # Festgelegte Zuordnung
     before_ings = await page.evaluate(f"JSON.stringify(state.recipes.find(r => r.id === '{buns}').ingredients.map(i => [i.amount, i.unit, i.name]))")
     await cook_chips(buns, 1)
+    await click(page, '[data-action="cook-sheet"][data-sheet="menu"]')   # v0.96: «Anpassen» steht im Optionen-Fenster
     await click(page, '[data-action="cook-edit-step-ings"]')
     await page.evaluate("document.querySelectorAll('[data-step-ing]:checked')[0].click()")
     await click(page, '[data-action="save-step-ings"]'); await page.wait_for_timeout(300)
     s2b = await cook_chips(buns, 1)
     after_ings = await page.evaluate(f"dbGetAll().then(l => JSON.stringify(l.find(r => r.id === '{buns}').ingredients.map(i => [i.amount, i.unit, i.name])))")
-    note = await page.evaluate("document.querySelector('.cook-match-note') ? document.querySelector('.cook-match-note').textContent : ''")
-    check('F03 Zuordnung festlegbar, Mengen und Text unveraendert', len(s2b) == len(s2) - 1 and after_ings == before_ings and 'festgelegt' in note, f"{len(s2)}->{len(s2b)} {note}")
+    note = await page.evaluate("document.querySelector('.cv3-card .cv3-sugg') ? document.querySelector('.cv3-card .cv3-sugg').textContent : ''")
+    check('F03 Zuordnung festlegbar (kein «Vorgeschlagen» mehr), Mengen und Text unveraendert', len(s2b) == len(s2) - 1 and after_ings == before_ings and note == '', f"{len(s2)}->{len(s2b)} {note}")
 
     # F02 Carbonara
     await show(page, f"() => {{ state.modal = null; state.activeRecipeId = '{carb}'; state.view = 'detail'; render(); }}", '.detail-main')

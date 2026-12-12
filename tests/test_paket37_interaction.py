@@ -261,7 +261,7 @@ async def main():
             await ev("() => document.querySelector('[data-action=\"cook-next\"]').click()"); await settle(page, 1300)
             r2 = await ev("(id) => state.timers[id] && { rem: state.timers[id].remaining, run: state.timers[id].running }", started)
             check('Kochmodus: Timer läuft nach Schrittwechsel weiter, Zeit sinkt', r2 and r2['run'] and r2['rem'] < r1, f'{r1} -> {r2}')
-            bar = await ev("() => !!document.querySelector('#cookTimerBar [data-timer-bar]')")
+            bar = await ev("() => { const b = document.getElementById('cookTimerBar'); return !!b && !b.hidden && !!b.querySelector('.cv3-otimer'); }")   # v0.96: Timer anderer Schritte als .cv3-otimer
             check('Kochmodus: laufender Timer bleibt in der Timer-Leiste sichtbar', bar)
         anim = await ev("() => Array.from(document.querySelectorAll('.cookmode-overlay *')).some(e => { const cs = getComputedStyle(e); return parseFloat(cs.animationDelay) > 0 || parseFloat(cs.transitionDelay) > 0; })")
         check('Kochmodus: keine Animation mit Verzögerung', not anim)
