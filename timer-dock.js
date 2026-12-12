@@ -25,7 +25,7 @@
     Object.keys(state.timers || {}).forEach(id => {
       const t = state.timers[id];
       if (!t) return;
-      if (!(t.running || (t.done && !t.ack))) return;
+      if (!(t.running || (t.done && !t.ack) || (!t.running && !t.done && t.remaining > 0))) return;   // v0.96: auch pausierte Timer
       const meta = metaFor(id, t);
       if (!meta || !(state.recipes || []).some(r => r.id === meta.recipeId)) return;   // Rezept gelöscht: keine Anzeige
       const remaining = t.running && t.endTime ? Math.max(0, Math.round((t.endTime - Date.now()) / 1000)) : (t.remaining || 0);

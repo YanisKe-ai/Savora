@@ -5410,3 +5410,166 @@ body:has(.toast) .timer-dock { translate: 0 -4.5rem; }   /* Abstand zu Toasts: s
 .toast-undo { white-space: normal; }   /* v95: lange Meldung mit «Rückgängig» bricht um, der Knopf bleibt im Bild */
 .toast-undo > span, .toast-undo > .toast-text { min-width: 0; }
 .toast-undo .toast-undo-btn { flex: none; white-space: nowrap; }
+/* v0.96 Kochmodus «Rezeptkarte» (cook-card.js). Nur Savora-Tokens, gilt für hell und dunkel; nur innerhalb von .cv3.
+   Rollen: Hintergrund --bg, Karte --card-bg, zweite Fläche --bg-elevated (dunkel: --card-bg), Text --text, Sekundär --text-muted,
+   Kontur --border / --hairline, Akzent --accent, Text auf Akzent (hell: --card-bg, dunkel: --bg), Fokus --focus-ring. */
+.cookmode-overlay.cv3 { --cv-soft: var(--bg-elevated); --cv-on-accent: var(--card-bg); --cv-fs: 1.25rem; --cv-title: 1.75rem; --cv-pad: 1.25rem;
+  position: fixed; inset: 0; z-index: var(--z-modal); display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+  background: var(--bg); color: var(--text); font-family: var(--font-sans); text-align: left; padding: 0; overflow: hidden; }
+[data-theme="dark"] .cookmode-overlay.cv3 { --cv-soft: var(--card-bg); --cv-on-accent: var(--bg); }
+.cv3.cook-scale-1 { --cv-fs: 1.4375rem; --cv-title: 1.9375rem; }
+.cv3.cook-scale-2 { --cv-fs: 1.625rem; --cv-title: 2.125rem; }
+.cv3 button { font-family: inherit; }
+.cv3 :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.cv3 svg { flex: none; }
+
+/* Kopf: Schliessen, Rezeptname (höchstens zwei Zeilen), Optionen */
+.cv3-head { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: 0.5rem;
+  padding: calc(env(safe-area-inset-top, 0px) + 0.5rem) 1rem 0.25rem; }
+.cv3-icon { width: 2.75rem; height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--radius-pill);
+  background: transparent; color: var(--text); cursor: pointer; touch-action: manipulation; }
+.cv3-icon svg { width: 1.5rem; height: 1.5rem; }
+@media (hover: hover) and (pointer: fine) { .cv3-icon:hover { background: var(--cv-soft); } }
+.cv3-icon:active { background: var(--cv-soft); }
+.cv3-icon-spacer { width: 2.75rem; }
+.cv3-title { margin: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+
+/* Fortschritt: «2 von 8», «Alle Schritte», Segmente (ab 13 Schritten ein durchgehender Balken) */
+.cv3-progress { padding: 0.5rem 1.25rem 0.75rem; }
+.cv3-progress-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.cv3-count { font-size: 1rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.cv3-link { min-height: 2.75rem; padding: 0 0.25rem; border: none; background: none; color: var(--text); font-size: 1rem; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; cursor: pointer; touch-action: manipulation; }
+.cv3-bar { display: flex; gap: 0.25rem; height: 0.375rem; margin-top: 0.25rem; }
+.cv3-bar > span { flex: 1 1 0; border-radius: var(--radius-pill); background: var(--border); }
+.cv3-bar > span.is-done, .cv3-bar > span.is-current { background: var(--accent); }
+.cv3-bar > span.is-current { box-shadow: 0 0 0 1px var(--accent); }
+.cv3-bar--line { display: block; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+.cv3-bar--line > span { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+
+/* Inhalt scrollt als Ganzes (keine Scrollfläche in der Karte); Lesebreite begrenzt */
+.cv3-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  display: block; padding: 0.25rem 1rem 1rem; text-align: left; }
+.cv3-scroll > *, .cv3-progress > *, .cv3-foot > * { max-width: 42.5rem; margin-left: auto; margin-right: auto; }
+.cv3-card { background: var(--card-bg); border-radius: 1.25rem; padding: var(--cv-pad); box-shadow: 0 1px 2px rgba(37, 39, 32, .05), 0 8px 24px -16px rgba(37, 39, 32, .18); }
+[data-theme="dark"] .cv3-card { box-shadow: none; border: 1px solid var(--hairline); }
+.cv3-step-title { margin: 0 0 0.75rem; font-size: var(--cv-title); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: var(--text); overflow-wrap: anywhere; }
+.cv3-text p { margin: 0 0 0.75rem; font-size: var(--cv-fs); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.cv3-text p:last-child { margin-bottom: 0; }
+.cv3-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.cv3-section--timer { border-top: none; padding-top: 0; margin-top: 1.25rem; }
+.cv3-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.cv3-sugg { font-size: 0.875rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
+
+/* Zutaten: Kästchen, Name (bricht um), Menge rechts; Zusatz darunter */
+.cv3-ings { list-style: none; margin: 0; padding: 0; }
+.cv3-ing + .cv3-ing { border-top: 1px solid var(--hairline); }
+.cv3-ing-btn { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: start; gap: 0.25rem 0.75rem; width: 100%; min-height: 2.75rem;
+  padding: 0.5rem 0; border: none; background: none; color: var(--text); text-align: left; cursor: pointer; touch-action: manipulation; }
+.cv3-box { width: 1.5rem; height: 1.5rem; margin-top: 0.125rem; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--text-muted);
+  border-radius: 0.375rem; color: transparent; transition: background-color 120ms ease, border-color 120ms ease; }
+.cv3-box svg { width: 1rem; height: 1rem; }
+.cv3-ing-btn.is-checked .cv3-box { background: var(--accent); border-color: var(--accent); color: var(--cv-on-accent); }
+.cv3-ing-btn.is-checked .cv3-ing-name { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.cv3-ing-main { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.cv3-ing-name { font-size: calc(var(--cv-fs) - 0.125rem); font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.cv3-ing-note, .cv3-ing-here { font-size: 1rem; line-height: 1.4; color: var(--text-muted); overflow-wrap: anywhere; }
+.cv3-ing-note { grid-column: 2 / -1; margin-top: -0.125rem; }   /* Zusatz unter Name und Menge, nutzt die ganze Breite */
+.cv3-ing-here { font-size: 0.875rem; }
+.cv3-ing-here { font-weight: 600; color: var(--accent); }
+.cv3-ing-amt { display: flex; flex-direction: column; align-items: flex-end; font-size: calc(var(--cv-fs) - 0.125rem); font-weight: 700; line-height: 1.35;
+  white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.cv3-ing-total { font-size: 0.875rem; font-weight: 500; color: var(--text-muted); }
+@media (max-width: 359px) {   /* sehr schmal: Menge unter den Namen statt daneben */
+  .cv3-ing-btn { grid-template-columns: 1.75rem minmax(0, 1fr); }
+  .cv3-ing-amt { grid-column: 2; align-items: flex-start; text-align: left; white-space: normal; }
+  .cv3-ing-note { grid-column: 2; }
+}
+
+/* Timer: eine Zeile, gleiche Höhe in allen Zuständen */
+.cv3-timers { display: flex; flex-direction: column; gap: 0.5rem; }
+.cv3-timer { display: flex; align-items: center; gap: 0.75rem; min-height: 4rem; padding: 0.5rem 0.75rem 0.5rem 1rem; border: 1px solid var(--border); border-radius: 0.875rem; background: var(--card-bg); }
+.cv3-timer-icon { display: inline-flex; color: var(--accent); }
+.cv3-timer-icon svg { width: 1.75rem; height: 1.75rem; }
+.cv3-timer-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+.cv3-timer-dur { font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.cv3-timer-name { font-size: 0.875rem; font-weight: 600; color: var(--text-muted); overflow-wrap: anywhere; }
+.cv3-timer-paused { font-weight: 500; }
+.cv3-timer-left { font-size: 1.375rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.cv3-timer-done { font-size: 1.125rem; font-weight: 800; color: var(--accent); }
+.cv3-timer[data-state="done"] { border-color: var(--accent); }
+.cv3-timer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.cv3-tbtn { min-height: 2.75rem; min-width: 2.75rem; padding: 0 1rem; border: 1px solid var(--text-muted); border-radius: 0.75rem; background: transparent;
+  color: var(--text); font-size: 1rem; font-weight: 600; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.cv3-tbtn--plus { padding: 0 0.75rem; }
+.cv3-timer[data-state="done"] .cv3-tbtn { background: var(--accent); border-color: var(--accent); color: var(--cv-on-accent); }
+@media (hover: hover) and (pointer: fine) { .cv3-tbtn:hover { background: var(--cv-soft); } }
+.cv3-tbtn:active { background: var(--cv-soft); }
+
+/* Unter der Karte: Alle Zutaten, Danach */
+.cv3-allings { display: block; margin-top: 0.75rem; padding: 0 0.25rem; }
+.cv3-next { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 3.5rem; margin-top: 0.75rem; padding: 0.75rem 1rem;
+  border: none; border-radius: 0.875rem; background: var(--cv-soft); color: var(--text); font-size: 1.0625rem; font-weight: 500; text-align: left; cursor: pointer; touch-action: manipulation; }
+.cv3-next > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.cv3-chev { display: inline-flex; color: var(--text-muted); }
+.cv3-chev svg { width: 1.25rem; height: 1.25rem; }
+
+/* Fuss: andere Timer und Navigation, mit Safe Area */
+.cv3-foot { flex: none; padding: 0.5rem 1rem calc(env(safe-area-inset-bottom, 0px) + 0.75rem); background: var(--bg); border-top: 1px solid var(--hairline); }
+.cv3-otimers:not([hidden]) { display: block; margin-bottom: 0.5rem; }
+.cv3-otimer { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.75rem; padding: 0.25rem 0.75rem; border: 1px solid var(--border); border-radius: 0.75rem;
+  background: var(--card-bg); color: var(--text); font-size: 1rem; text-align: left; cursor: pointer; touch-action: manipulation; }
+.cv3-otimer .cv3-timer-icon svg { width: 1.25rem; height: 1.25rem; }
+.cv3-otimer-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.cv3-otimer .cv3-timer-left { font-size: 1.0625rem; }
+.cv3-otimer.is-done { border-color: var(--accent); }
+.cv3-nav { display: flex; gap: 0.75rem; }
+.cv3-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3.25rem; padding: 0 1.25rem; border-radius: 0.875rem;
+  font-size: 1.125rem; font-weight: 700; cursor: pointer; touch-action: manipulation; transition: transform 120ms ease-out, background-color 120ms ease; }
+.cv3-btn svg { width: 1.375rem; height: 1.375rem; }
+.cv3-btn:active:not(:disabled) { transform: scale(0.98); }
+.cv3-btn--primary { flex: 1 1 auto; border: none; background: var(--accent); color: var(--cv-on-accent); }
+.cv3-btn--ghost { border: 1px solid var(--text-muted); background: transparent; color: var(--text); }
+.cv3-btn--back { flex: none; width: 3.5rem; padding: 0; }
+.cv3-btn--wide { flex: 0 1 auto; }
+.cv3-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* Fenster: Alle Schritte, Alle Zutaten, Timer, Optionen */
+.cv3-sheet .modal-sheet { max-height: min(85dvh, 85vh); overflow-y: auto; overscroll-behavior: contain; }
+.cv3-steplist { list-style: none; margin: 0; padding: 0; }
+.cv3-steplist li + li { border-top: 1px solid var(--hairline); }
+.cv3-steplist-btn { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.75rem; width: 100%; min-height: 3rem; padding: 0.75rem 0.25rem; border: none; background: none;
+  color: var(--text); text-align: left; cursor: pointer; }
+.cv3-steplist-no { width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--cv-soft, var(--bg-elevated));
+  font-weight: 700; font-variant-numeric: tabular-nums; }
+.cv3-steplist-btn.is-current .cv3-steplist-no { background: var(--accent); color: var(--card-bg); }
+[data-theme="dark"] .cv3-steplist-btn.is-current .cv3-steplist-no { color: var(--bg); }
+.cv3-steplist-text { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.cv3-steplist-title { font-size: 1.0625rem; font-weight: 700; }
+.cv3-steplist-now { font-size: 0.875rem; font-weight: 600; color: var(--accent); }
+.cv3-steplist-sub { font-size: 0.9375rem; line-height: 1.4; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cv3-sheet-group { margin: 1rem 0 0.25rem; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.cv3-sheet .cv3-ing-btn { --cv-fs: 1.125rem; }
+.cv3-sheet .cv3-ing.is-here .cv3-ing-name { font-weight: 700; }
+.cv3-sheet .cv3-ing-btn.is-checked .cv3-box { background: var(--accent); border-color: var(--accent); color: var(--card-bg); }
+[data-theme="dark"] .cv3-sheet .cv3-ing-btn.is-checked .cv3-box { color: var(--bg); }
+.cv3-timer-sheetrow { display: flex; flex-direction: column; gap: 0.25rem; }
+.cv3-gostep { align-self: flex-start; min-height: 2.75rem; }
+.cv3-menu { display: flex; flex-direction: column; gap: 1rem; }
+.cv3-scale { margin: 0; padding: 0; border: none; }
+.cv3-menu-label { margin-bottom: 0.5rem; font-size: 0.875rem; font-weight: 700; color: var(--text-muted); }
+.cv3-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; padding: 0.25rem; border-radius: 0.875rem; background: var(--bg-elevated); }
+.cv3-seg-btn { min-height: 2.75rem; border: none; border-radius: 0.625rem; background: transparent; color: var(--text); font-size: 1rem; font-weight: 600; cursor: pointer; }
+.cv3-seg-btn.is-on { background: var(--card-bg); box-shadow: 0 1px 2px rgba(37, 39, 32, .12); }
+.cv3-menu-note { margin: 0; font-size: 0.9375rem; color: var(--text-muted); }
+
+/* Abschluss und Vorbereitung */
+.cv3-finish-line, .cv3-mise-hint { margin: 0 0 0.75rem; font-size: 1.125rem; line-height: 1.5; }
+.cv3-finish-last { margin: 0 0 1rem; color: var(--text-muted); }
+.cv3--finish .cv3-btn--wide, .cv3--mise .cv3-btn--wide { padding: 0 1rem; }
+
+/* Breiter Bildschirm: ruhiger Abstand, Lesebreite bleibt begrenzt */
+@media (min-width: 768px) { .cookmode-overlay.cv3 { --cv-pad: 1.5rem; } .cv3-head { padding-left: 1.5rem; padding-right: 1.5rem; } }
+@media (prefers-reduced-motion: reduce) { .cv3-btn, .cv3-box { transition: none; } .cv3-btn:active:not(:disabled) { transform: none; } }

@@ -910,14 +910,7 @@ async function dispatchAction(action, id, el, e) {
       state.cookFinished = false;
       state.view = 'cookmode';
       render();
-      speakCurrentStepIfEnabled();
       await requestWakeLock();
-      break;
-    case 'toggle-voice':
-      state.voiceEnabled = !state.voiceEnabled;
-      if (!state.voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-      render();
-      if (state.voiceEnabled) speakCurrentStepIfEnabled();
       break;
     case 'cook-next':
       SavoraNative.haptic('light');
@@ -933,7 +926,6 @@ async function dispatchAction(action, id, el, e) {
       break;
     case 'exit-cook':
       releaseWakeLock();
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       Object.values(state.timers).forEach(t => { if (t.intervalId) clearInterval(t.intervalId); });
       state.timers = {}; SavoraNative.cancelAllTimers();
       state.cookFinished = false;

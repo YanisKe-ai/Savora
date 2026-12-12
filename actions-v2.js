@@ -626,8 +626,8 @@ async function handleActionV2(action, id, el, e) {
     case 'cook-links': {
       const ok = cookLinkTargets(state.activeRecipeId);
       if (!ok.length) return true;
-      if (ok.length === 1) openModal({ type: 'link-preview', otherId: ok[0].otherId }, '[data-action="cook-links"]');
-      else openModal({ type: 'link-list' }, '[data-action="cook-links"]');
+      const lm = ok.length === 1 ? { type: 'link-preview', otherId: ok[0].otherId } : { type: 'link-list' };
+      if (state.modal) replaceModal(lm); else openModal(lm, '[data-action="cook-links"]');
       return true;
     }
     case 'cook-link-preview':
@@ -704,7 +704,6 @@ async function handleActionV2(action, id, el, e) {
       state.view = 'cookmode';
       render();
       saveCookProgress();
-      if (!state.cookMise) speakCurrentStepIfEnabled();
       if (state.cookVoiceControl && typeof cookVoiceStart === 'function') cookVoiceStart();
       state.wakeLockUnsupported = !('wakeLock' in navigator) && !SavoraNative.isNative;
       await requestWakeLock();
@@ -741,8 +740,39 @@ async function handleActionV2(action, id, el, e) {
       state.cookAllSteps = false;
       saveCookProgress();
       render();
-      speakCurrentStepIfEnabled();
       return true;
+    /* ----- v0.96 Kochmodus «Rezeptkarte» ----- */
+    case 'cook-sheet':   // Alle Schritte, Alle Zutaten, Timer, Optionen
+      if (state.modal) replaceModal({ type: 'cook-sheet', sheet: el.dataset.sheet });
+      else openModal({ type: 'cook-sheet', sheet: el.dataset.sheet }, `[data-action="cook-sheet"][data-sheet="${el.dataset.sheet}"]`);
+      return true;
+    case 'cook-sheet-goto':   // aus «Alle Schritte» oder der Timer-Übersicht zu einem Schritt; Timer laufen weiter
+      state.cookMise = false;
+      state.cookStepIndex = parseInt(el.dataset.idx, 10) || 0;
+      saveCookProgress();
+      if (state.modal) closeModal(); else render();
+      return true;
+    case 'cook-font-set':
+      state.cookScale = Math.max(0, Math.min(2, parseInt(el.dataset.scale, 10) || 0));
+      try { localStorage.setItem('savora-cook-scale', String(state.cookScale)); } catch (err) {}
+      render();
+      return true;
+    case 'cook-timer-pause':
+      cookTimerPause(el.dataset.timerId);
+      return true;
+    case 'cook-timer-resume': {
+      const t = state.timers[el.dataset.timerId];
+      if (t && !t.running && !t.done) { startTimer(el.dataset.timerId, t.total || t.remaining || 60); setTimeout(saveCookProgress, 0); }
+      return true;
+    }
+    case 'cook-timer-ack': {   // abgelaufenen Timer beenden: Ton aus, Zeile zurück auf «Starten»
+      const tid = el.dataset.timerId;
+      if (typeof cookAlarmStop === 'function') cookAlarmStop();
+      delete state.timers[tid];
+      setTimeout(saveCookProgress, 0);
+      render();
+      return true;
+    }
     case 'rate-recipe': {   // v90: Stern setzen; derselbe Stern nochmal entfernt die Bewertung
       // Pfeiltasten klicken programmatisch (isTrusted false): das waehlt nur, entfernt nie. Tippen, Enter und Leertaste schalten um.
       await rateRecipe(id, parseInt(el.dataset.val, 10), !(e && e.isTrusted === false));
@@ -778,7 +808,6 @@ async function handleActionV2(action, id, el, e) {
       if (!state.cookFinished) saveCookProgress();
       state.cookProgressHandled = true; // popstate soll den eben gesicherten Stand nicht ueberschreiben
       releaseWakeLock();
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       cookAlarmStop(); cookVoiceStop(); state.cookMise = false;
       /* v95: laufende und fertige Timer bleiben beim Verlassen erhalten (Timer-Pille, timer-dock.js) */
       state.cookFinished = false;
@@ -812,7 +841,8 @@ async function handleActionV2(action, id, el, e) {
     }
 
     case 'cook-edit-step-ings':
-      openModal({ type: 'step-ings', stepIndex: parseInt(el.dataset.idx, 10) }, '[data-action="cook-edit-step-ings"]');
+      if (state.modal) replaceModal({ type: 'step-ings', stepIndex: parseInt(el.dataset.idx, 10) });   // aus dem Optionen-Fenster
+      else openModal({ type: 'step-ings', stepIndex: parseInt(el.dataset.idx, 10) }, '[data-action="cook-edit-step-ings"]');
       return true;
     case 'save-step-ings': case 'reset-step-ings': {
       const r = state.recipes.find(x => x.id === state.activeRecipeId);

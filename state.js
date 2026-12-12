@@ -25,7 +25,6 @@ const state = {
   senderName: localStorage.getItem(SENDER_NAME_KEY) || '',
   lastBackupAt: localStorage.getItem(LAST_BACKUP_KEY) || null,
   timers: {}, // id -> { remaining, total, running, done, intervalId }
-  voiceEnabled: false,
   shopping: [],
   mealplan: {}, // dateKey -> [recipeId, ...]
   weekStart: getMonday(new Date()),

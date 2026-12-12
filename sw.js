@@ -159,6 +159,7 @@ const SHELL_ASSETS = [
   './shop-swipe.js',
   './timer-dock.js',
   './step-extras.js',
+  './cook-card.js',
   './pdf-model.js',
   './backup.js',
   './motion.js',
